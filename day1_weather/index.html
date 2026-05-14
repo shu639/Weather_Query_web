@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>天气温度查询</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <!-- 入场动画 -->
+  <div id="intro" class="intro-overlay">
+    <canvas id="particleCanvas"></canvas>
+    <div class="intro-content">
+      <div class="intro-line-1">
+        <span class="char">欢</span><span class="char">迎</span><span class="char">来</span><span class="char">到</span>
+      </div>
+      <div class="intro-line-2">
+        <span class="char">由</span><span class="char">靳</span><span class="char">舒</span><span class="char">一</span><span class="char">手</span><span class="char">打</span><span class="char">造</span><span class="char">的</span>
+      </div>
+      <div class="intro-line-3">
+        <span class="char">天</span><span class="char">气</span><span class="char">查</span><span class="char">询</span><span class="char">网</span><span class="char">站</span>
+      </div>
+      <div class="intro-divider"></div>
+      <p class="intro-hint">轻触任意处进入</p>
+    </div>
+  </div>
+
+  <div id="mainContent" class="container" style="opacity:0">
+    <header class="header">
+      <h1>Weather</h1>
+      <p class="subtitle">查看过去一周的温度变化趋势</p>
+    </header>
+
+    <div class="search-card">
+      <div class="search-box">
+        <input
+          type="text"
+          id="cityInput"
+          placeholder="输入城市名，例如 Beijing, Tokyo, London..."
+          autocomplete="off"
+        >
+        <button id="searchBtn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.35-4.35"></path>
+          </svg>
+          <span>查询</span>
+        </button>
+      </div>
+      <p id="errorMsg" class="error-msg"></p>
+    </div>
+
+    <div id="resultCard" class="result-card hidden">
+      <div class="city-info">
+        <h2 id="cityName">--</h2>
+        <span id="currentDate" class="date">--</span>
+      </div>
+      <div class="current-temp">
+        <span id="currentTemp" class="temp-value">--</span>
+        <span class="temp-unit">°C</span>
+        <div class="weather-desc">
+          <img id="weatherIcon" src="" alt="" class="weather-icon">
+          <span id="weatherDesc">--</span>
+        </div>
+      </div>
+      <div class="chart-wrapper">
+        <canvas id="tempChart"></canvas>
+      </div>
+    </div>
+
+    <div id="loadingOverlay" class="loading-overlay hidden">
+      <div class="spinner"></div>
+      <p>正在获取天气数据...</p>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
