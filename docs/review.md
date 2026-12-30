@@ -60,3 +60,5 @@ Playwright 通过真实按钮完成两地“朝阳”的收藏和重载、按坐
 参考 Home Assistant Core [2025.12.0，Apache-2.0](https://github.com/home-assistant/core/blob/2025.12.0/LICENSE.md) 的[单时刻数据结构](https://github.com/home-assistant/core/blob/2025.12.0/homeassistant/components/openweathermap/coordinator.py#L184-L202)、[逐小时适配器](https://github.com/home-assistant/core/blob/2025.12.0/homeassistant/components/open_meteo/weather.py#L150-L186)与[天气实体预报测试](https://github.com/home-assistant/core/blob/2025.12.0/tests/components/open_meteo/test_weather.py#L18-L46)，沿用按时刻组织读数和分开校验单位的思路，自行实现，没有引入上游代码或第三方服务。
 
 在 390 和 1440 宽度使用未拦截的真实入口重新请求默认天气并搜索杭州，两个域名均返回 net::ERR_TUNNEL_CONNECTION_FAILED。保留手动查询和重试，未出现天气数值或未捕获异常。成功、空值、零值和跨日切换通过 tests/departure.spec.js 的合成响应验证。
+
+另用美国纽约 2026 年 11 月 1 日回拨样本验证两个 01:00 各自对应 15 与 24 km/h。首次测试错误地沿用了基准样本从午夜算起 4 小时 46 分的日出，却断言 06:46。页面按回拨后的时区正确显示 03:46。已给该用例明确输入 06:46（UTC−5）对应的绝对时刻，再检验时区转换。

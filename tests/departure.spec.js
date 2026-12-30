@@ -107,6 +107,8 @@ test('the two fall-back hours use separate wind samples and allow keyboard trave
   for (const series of [data.hourly.time, data.daily.time, data.daily.sunrise, data.daily.sunset]) {
     series.forEach((time, i) => { series[i] = time + delta; });
   }
+  // A local 06:46 sunrise occurs at the post-transition offset, not midnight's.
+  data.daily.sunrise[7] = Date.parse('2026-11-01T06:46:00-05:00') / 1000;
   data.hourly.wind_speed_10m[1] = 15;
   data.hourly.wind_speed_10m[2] = 24;
   await page.clock.setFixedTime(new Date(data.current.time * 1000));
