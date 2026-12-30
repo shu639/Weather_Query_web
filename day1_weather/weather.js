@@ -1,3 +1,5 @@
+import { solarInterval } from './daylight.js';
+
 // https://open-meteo.com/en/docs (WMO weather interpretation codes)
 const conditions = new Map([
   [0, ['晴', 'sun']], [1, ['大部晴朗', 'sun']], [2, ['多云', 'partly']], [3, ['阴', 'cloud']],
@@ -150,26 +152,31 @@ function normalize(data) {
   const midnight = Math.floor((c.time + offset) / day) * day - offset;
   const history = [];
   const future = [];
+  const solar = [];
   for (let i = -7; i < 7; i++) {
     const t = midnight + i * day;
     const date = new Date((t + offset) * 1000).toISOString().slice(0, 10);
     const read = daily.get(t) ?? (() => null);
     const lowHigh = { date, min: read('temperature_2m_min', '°C'), max: read('temperature_2m_max', '°C') };
+    // Include yesterday because its daylight can extend into today.
+    if (i >= -1) {
+      const times = solarInterval(t, read('sunrise', 'unixtime'), read('sunset', 'unixtime'));
+      solar.push({
+        date, ...times, sunrise: local(times.riseAt / 1000), sunset: local(times.setAt / 1000),
+      });
+    }
     if (i < 0) {
       history.push({ ...lowHigh, mean: read('temperature_2m_mean', '°C') });
     } else {
-      const rise = read('sunrise', 'unixtime');
-      const set = read('sunset', 'unixtime');
-      // The API encodes polar night/day as the 0/24h interval starting at midnight.
-      const polar = rise === t && (set === t || set === t + day);
+      const { sunrise, sunset, polar } = solar.at(-1);
       future.push({
         ...lowHigh, code: read('weather_code'),
         probability: percent(read('precipitation_probability_max', '%')),
-        sunrise: polar ? null : local(rise), sunset: polar ? null : local(set),
+        sunrise, sunset, polar,
       });
     }
   }
-  return { timezone, validAt: c.time * 1000, current, hourly, future, history };
+  return { timezone, validAt: c.time * 1000, current, hourly, future, history, solar };
 }
 
 export async function fetchWeather({ lat, lon }, signal) {

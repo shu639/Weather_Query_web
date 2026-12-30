@@ -112,7 +112,7 @@ test('one forecast request, local day boundaries and unrounded temperature value
   assert.equal(future.length, 7);
   assert.deepEqual(future[0], {
     date: '2026-01-01', min: -3, max: 7, probability: 50, code: 2,
-    sunrise: '2026-01-01T07:00', sunset: '2026-01-01T17:00',
+    sunrise: '2026-01-01T07:00', sunset: '2026-01-01T17:00', polar: null,
   });
   assert.equal(future[6].date, '2026-01-07');
 });
@@ -207,7 +207,10 @@ test('polar day and night placeholders do not appear as real midnight sunrises',
   data.daily.sunrise[8] = midnight + 86400;
   data.daily.sunset[8] = midnight + 86400 * 2;
   respond(t, data);
-  const { future } = await fetchWeather(place);
+  const { future, solar } = await fetchWeather(place);
+  assert.deepEqual(future.slice(0, 2).map(d => d.polar), ['night', 'day']);
+  assert.equal(solar[0].date, '2025-12-31');
+  assert.equal(solar[0].riseAt, (midnight - 86400 + 7 * 3600) * 1000);
   for (const item of future.slice(0, 2)) {
     assert.equal(item.sunrise, null);
     assert.equal(item.sunset, null);
