@@ -1,5 +1,5 @@
 import { fetchWeather, searchPlaces, rainWindow } from './weather.js';
-import { byId, element, moveHours, region, render, updateArrows } from './view.js';
+import { byId, element, focusHour, moveHours, region, render, updateArrows } from './view.js';
 import { savedCities } from './saved.js';
 import { paintScene } from './scene.js';
 
@@ -73,6 +73,7 @@ function display(place, report, cached) {
   markCity(place);
   ui.stale = expired(report);
   ui.hour = -1;
+  ui.focusAt = null;
   byId('hourly').scrollTo({left: 0, behavior: 'instant'});
   render(displayed, ui, previewHour);
   showPeak();
@@ -95,30 +96,27 @@ function showPeak() {
   byId('peakInterval').textContent = coverage + ' · ' + text;
   byId('peakValue').textContent = peak.probability > 0 ? '最高降水概率 ' + peak.probability + '%' : '降水概率 0%';
   button.onclick = () => {
-    if (ui.hour !== peak.index) previewHour(peak.index);
-    const rail = byId('hourly');
-    const target = rail.querySelectorAll('button')[peak.index];
-    target.focus({preventScroll: true});
-    rail.scrollBy({left: target.getBoundingClientRect().left - rail.getBoundingClientRect().left
-      - (rail.clientWidth - target.offsetWidth) / 2});
+    if (ui.hour !== peak.index) previewHour(peak.index, 'center');
+    else focusHour(peak.index, true);
   };
 }
 
-function previewHour(index) {
+function previewHour(index, focus = 'hour') {
   const lastHour = ui.hour;
   ui.hour = index === ui.hour ? -1 : index;
   render(displayed, ui, previewHour, true, true);
-  const buttons = byId('hourly').querySelectorAll('button');
-  buttons[index === -1 ? lastHour : index]?.focus({ preventScroll: true });
+  if (focus === 'hero') byId('update').focus({preventScroll: true});
+  else if (focus !== 'keep') focusHour(index === -1 ? lastHour : index, focus === 'center');
 }
 
-byId('returnNow').onclick = byId('clearHour').onclick = () => previewHour(-1);
+byId('returnNow').onclick = () => previewHour(-1, 'hero');
+byId('clearHour').onclick = () => previewHour(-1);
 byId('rainChart').onclick = () => {
   ui.rain = !ui.rain;
   render(displayed, ui, previewHour, false);
 };
 byId('hourly').onkeydown = event => {
-  if (!event.target.matches('button')) return;
+  if (!event.target.matches('button') || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   const buttons = [...byId('hourly').querySelectorAll('button')];
   const i = buttons.indexOf(event.target);
   const target = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: buttons.length - 1 }[event.key];
@@ -191,7 +189,8 @@ document.addEventListener('keydown', event => {
     event.preventDefault();
     byId('close').click();
   } else if (event.key === 'Escape' && ui.hour !== -1 && event.target !== input) {
-    previewHour(-1);
+    if (event.target === byId('returnNow') || event.target === byId('clearHour')) event.target.click();
+    else previewHour(-1, 'keep');
   }
 });
 byId('matches').onkeydown = event => {
