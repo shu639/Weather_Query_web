@@ -110,6 +110,20 @@ export function moveHours(direction) {
   rail.scrollBy({left: direction * rail.clientWidth * 0.9});
 }
 
+// Only scroll the horizontal list. The upper and lower "now" actions can
+// otherwise move the page by a whole screen when restoring keyboard focus.
+export function focusHour(index, center = false) {
+  const rail = byId('hourly');
+  const target = rail.querySelectorAll('button')[index];
+  if (!target) return;
+  target.focus({preventScroll: true});
+  const viewport = rail.getBoundingClientRect();
+  const box = target.getBoundingClientRect();
+  if (center || box.left < viewport.left || box.right > viewport.right) {
+    rail.scrollBy({left: box.left - viewport.left - (rail.clientWidth - box.width) / 2, behavior: 'instant'});
+  }
+}
+
 // During an autumn DST rollback the same wall time may occur twice.
 function hourLabel(hour, items) {
   const duplicates = items.filter(item => item.time === hour.time);
@@ -119,17 +133,34 @@ function hourLabel(hour, items) {
 function renderHours({hourly, current}, temp, ui, onHour) {
   const rail = byId('hourly');
   const scroll = rail.scrollLeft;
+  const hadFocus = rail.contains(document.activeElement);
   byId('rainChart').disabled = !hourly.length;
   if (!hourly.length) {
+    for (const key of ['role', 'aria-label', 'aria-describedby']) rail.removeAttribute(key);
     rail.textContent = '暂无逐小时数据';
     updateArrows();
     return;
   }
+  rail.setAttribute('role', 'toolbar');
+  rail.setAttribute('aria-label', '逐小时天气，可横向滚动');
+  rail.setAttribute('aria-describedby', 'hourHelp');
+  // Keep focus and selection independent. Arrow navigation does not commit a forecast.
+  const remembered = hourly.findIndex(hour => hour.validAt === ui.focusAt);
+  const tabStop = remembered < 0 ? Math.max(ui.hour, 0) : remembered;
   const strip = element('ol');
   for (const [i, hour] of hourly.entries()) {
     const li = element('li');
     const cell = element('button');
     cell.setAttribute('aria-pressed', i === ui.hour);
+    cell.tabIndex = i === tabStop ? 0 : -1;
+    cell.onfocus = () => {
+      const previous = rail.querySelector('button[tabindex="0"]');
+      if (previous !== cell) {
+        if (previous) previous.tabIndex = -1;
+        cell.tabIndex = 0;
+      }
+      ui.focusAt = hour.validAt;
+    };
     cell.onclick = () => onHour(i);
     const time = element('time', hourLabel(hour, hourly));
     time.dateTime = hour.time;
@@ -152,6 +183,7 @@ function renderHours({hourly, current}, temp, ui, onHour) {
   if (!ui.rain) graph.append(trend(hourly));
   rail.replaceChildren(graph);
   rail.scrollTo({ left: scroll, behavior: 'instant' });
+  if (hadFocus) focusHour(tabStop);
   updateArrows();
 }
 

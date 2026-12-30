@@ -102,7 +102,8 @@
           <span id="peakInterval"></span><strong id="peakValue"></strong>
           <svg aria-hidden="true"><use href="#arrow"/></svg>
         </button>
-        <div id="hourly" tabindex="0" role="region" aria-label="逐小时天气，可横向滚动"></div>
+        <p class="sr" id="hourHelp">左右方向键切换时刻，Home 或 End 到起点或终点，按回车或空格预览，Esc 返回现在。</p>
+        <div id="hourly"></div>
         <div id="hourInfo" hidden><span id="hourReading" role="status" aria-atomic="true"></span><button id="clearHour">返回现在</button></div>
         <p class="note" id="rainNote"><svg aria-hidden="true"><use href="#drop"/></svg>降水概率对应标注时刻前 1 小时</p>
       </section>

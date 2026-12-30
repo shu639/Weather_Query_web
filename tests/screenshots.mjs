@@ -53,6 +53,8 @@ try {
     await hours.nth(7).click();
     await page.mouse.move(0, 0);
     await capture('night');
+    await hours.nth(7).press('ArrowLeft');
+    await capture('hour-focus');
     await page.locator('#returnNow').click();
     await hours.nth(4).click();
     await page.locator('#history').click();
