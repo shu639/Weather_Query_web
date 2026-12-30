@@ -54,7 +54,7 @@ h1, h2, p, ol, dl, dd { margin: 0; padding: 0; }
 ol { list-style: none; }
 a { color: var(--accent); text-underline-offset: .18em; }
 .symbols, .sr { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
-svg:where(:not(#scene svg)) {
+svg:where(:not(.lake-print svg)) {
   width: 21px;
   height: 21px;
   fill: none;

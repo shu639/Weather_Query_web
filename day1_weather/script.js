@@ -184,7 +184,7 @@ byId('close').onclick = byId('cancel').onclick = () => {
   input.focus();
 };
 document.addEventListener('keydown', event => {
-  if (byId('saved').open) return;
+  if (byId('saved').open || event.defaultPrevented) return;
   if (event.key === 'Escape' && (pending || !byId('choices').hidden)) {
     event.preventDefault();
     byId('close').click();

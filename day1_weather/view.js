@@ -1,3 +1,4 @@
+import { dayPlanner } from './planner.js';
 import { dayComparison, rangeScale } from './temperature.js';
 import { daylightAt, formatDuration } from './daylight.js';
 import { condition } from './weather.js';
@@ -20,6 +21,7 @@ const dateLabel = date => {
 };
 const weekday = date => '周' + '日一二三四五六'[new Date(date + 'T00:00Z').getUTCDay()];
 const value = (n, suffix) => n == null ? '—' : Math.round(n) + suffix;
+const temperature = (n, unit) => value(n == null || unit === 'C' ? n : n * 1.8 + 32, '°');
 const clock = time => time?.slice(11) || '—';
 function solarLabel(timestamp, date) {
   if (!timestamp || timestamp.startsWith(date)) return clock(timestamp);
@@ -237,6 +239,7 @@ function renderDays(report, ui, temp) {
   const container = byId('daily');
   const focused = container.contains(document.activeElement)
     ? document.activeElement.querySelector('time')?.dateTime : null;
+  const control = container.contains(document.activeElement) ? document.activeElement.id : null;
   const list = element('ol');
   days.forEach((day, i) => {
     const li = element('li');
@@ -267,7 +270,10 @@ function renderDays(report, ui, temp) {
     function show(open) {
       info.hidden = !open;
       row.setAttribute('aria-expanded', open);
-      if (!open || info.childElementCount) return;
+      if (!open) {
+        info.replaceChildren();
+        return;
+      }
       const other = history ? days[i - 1] : i === 0 ? report.history.at(-1) : days[0];
       const reference = history || stale ? (other && dateLabel(other.date)) : i === 0 ? '昨天' : '今天';
       const detail = comparison(day, other, reference, unit, temp);
@@ -276,6 +282,14 @@ function renderDays(report, ui, temp) {
       const summary = history ? '历史均温 ' + temp(day.mean) : condition(day.code, true).label + ' · ' + events;
       detail.append(element('span', summary, 'day-summary'));
       info.append(detail);
+      if (!history) {
+        const hours = report.byDate.get(day.date);
+        if (hours?.length) {
+          info.append(dayPlanner({hours, day, ui, row, temp, hourLabel, timezone: report.timezone}));
+        } else {
+          detail.append(element('span', '该日暂无后续分时预报', 'plan-empty'));
+        }
+      }
     }
     show(opened[scope] === day.date);
     row.onclick = () => {
@@ -284,6 +298,7 @@ function renderDays(report, ui, temp) {
       if (previous && previous !== row) {
         previous.setAttribute('aria-expanded', 'false');
         previous.nextElementSibling.hidden = true;
+        previous.nextElementSibling.replaceChildren();
       }
       opened[scope] = open ? day.date : null;
       show(open);
@@ -301,6 +316,7 @@ function renderDays(report, ui, temp) {
     list.append(li);
   });
   container.replaceChildren(list);
+  if (control) byId(control)?.focus({preventScroll: true});
   if (focused) list.querySelector('[aria-controls="day-' + focused + '"]')?.focus({preventScroll: true});
   byId('dailyNote').textContent = history
     ? '过去 7 天 · 模型历史均温、最低与最高温'
@@ -311,7 +327,7 @@ export function render({place, report, cached}, ui, onHour, repaint = true, prev
   const {unit, stale, hour} = ui;
   const { current, future, timezone } = report;
   const today = future[0];
-  const temp = n => value(n == null || unit === 'C' ? n : n * 1.8 + 32, '°');
+  const temp = n => temperature(n, unit);
   const preview = report.hourly[hour];
   const reading = preview ?? current;
   const {icon, label} = condition(reading.code, reading.isDay);

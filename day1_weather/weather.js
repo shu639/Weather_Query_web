@@ -219,19 +219,22 @@ export function rainWindow({ validAt, timezone, hourly }, now) {
   }
   if (!peak) return null;
 
+  const reference = localClock(timezone)(Math.floor(start / 1000)).slice(0, 10);
+  const interval = rainIntervals(timezone, reference, start - hour, start + 6 * hour);
+  return { index: peak.index, probability: peak.probability, count, interval: interval(peak.validAt) };
+}
+
+// Format both ends independently: one elapsed hour need not be one wall-clock hour.
+export function rainIntervals(timezone, day, from, until) {
   const local = localClock(timezone);
-  const day = local(Math.floor(start / 1000)).slice(0, 10);
   const offsets = new Intl.DateTimeFormat('en', { timeZone: timezone, timeZoneName: 'shortOffset' });
   const offset = t => offsets.formatToParts(t).find(p => p.type === 'timeZoneName').value;
-  const transition = offset(start - hour) !== offset(start + 6 * hour);
+  const transition = offset(from) !== offset(until);
   const label = t => {
     const time = local(t / 1000);
     const date = time.slice(0, 10);
     const prefix = date === day ? '' : date > day ? '次日 ' : '前日 ';
     return prefix + time.slice(11) + (transition ? ' ' + offset(t) : '');
   };
-  return {
-    index: peak.index, probability: peak.probability, count,
-    interval: label(peak.validAt - hour) + '–' + label(peak.validAt),
-  };
+  return end => label(end - 3600000) + '–' + label(end);
 }
