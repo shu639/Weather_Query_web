@@ -268,10 +268,20 @@ export function render({place, report, cached}, ui, onHour, repaint = true, prev
   const date = reading.time.slice(0, 10);
   const time = preview ? hourLabel(preview, report.hourly) : clock(reading.time);
   byId('preview').hidden = byId('hourInfo').hidden = byId('previewRain').hidden = !preview;
-  byId('temps').hidden = !!preview;
-  byId('previewRain').textContent = preview ? '前 1 小时降水概率 ' + value(preview.probability, '%') : '';
-  byId('hourReading').textContent = preview
-    ? dateLabel(date) + ' ' + time + ' · ' + label + ' ' + temp(reading.temp) + ' · ' + value(preview.probability, '%') : '';
+  byId('rainNote').hidden = byId('high').hidden = byId('low').hidden = !!preview;
+  const feels = '体感 ' + temp(reading.feels);
+  const wind = value(reading.wind, ' km/h');
+  const humidity = value(reading.humidity, '%');
+  const rain = preview ? '前 1 小时降水概率 ' + value(preview.probability, '%') : '';
+  byId('previewRain').textContent = rain;
+  const hourReading = byId('hourReading');
+  if (preview) {
+    hourReading.replaceChildren(
+      element('strong', dateLabel(date) + ' ' + time + ' · ' + label + ' ' + temp(reading.temp)),
+      element('span', feels + ' · ' + rain),
+      element('span', '风速 ' + wind + '，湿度 ' + humidity, 'sr'),
+    );
+  } else hourReading.replaceChildren();
   byId('rainChart').setAttribute('aria-pressed', ui.rain);
   byId('rainChart').textContent = ui.rain ? '气温图' : '降水图';
   byId('date').textContent = date + '  ' + weekday(date) + ' · 当地 ' + time;
@@ -280,14 +290,18 @@ export function render({place, report, cached}, ui, onHour, repaint = true, prev
   byId('degree').setAttribute('aria-label', reading.temp == null ? '气温暂缺' : '气温 ' + temp(reading.temp) + unit);
   byId('icon').src = iconUrl(icon);
   byId('description').textContent = label;
-  byId('feels').textContent = '体感 ' + temp(current.feels);
+  byId('feels').textContent = feels;
   byId('high').textContent = '最高 ' + temp(today.max);
   byId('low').textContent = '最低 ' + temp(today.min);
   byId('asOf').textContent = (cached ? '缓存 · ' : '') + '模型数据 · ' + timezone;
-  byId('windSpeed').textContent = value(current.wind, ' km/h');
-  byId('humidity').textContent = value(current.humidity, '%');
-  byId('sunrise').textContent = solarLabel(today.sunrise, today.date);
-  byId('sunset').textContent = solarLabel(today.sunset, today.date);
+  const day = future.find(item => item.date === date);
+  byId('details').setAttribute('aria-label', preview ? dateLabel(date) + ' ' + time + ' 预报详情' : '当前天气详情');
+  byId('windTitle').textContent = preview ? '预报风速' : '当前风速';
+  byId('humidityTitle').textContent = preview ? '预报湿度' : '当前湿度';
+  byId('windSpeed').textContent = wind;
+  byId('humidity').textContent = humidity;
+  byId('sunrise').textContent = solarLabel(day?.sunrise, date);
+  byId('sunset').textContent = solarLabel(day?.sunset, date);
   byId('stale').textContent = stale
     ? '数据已过期，仅供参考。请刷新后再查看当前天气。' : '';
   if (previewOnly) {
