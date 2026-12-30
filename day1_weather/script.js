@@ -1,5 +1,6 @@
 import { fetchWeather, searchPlaces } from './weather.js';
 import { byId, element, moveHours, region, render, updateArrows } from './view.js';
+import { savedCities } from './saved.js';
 import { paintScene } from './scene.js';
 
 const cities = [
@@ -14,6 +15,7 @@ const ui = { unit: 'C', history: false, stale: false, hour: -1, rain: false };
 const key = place => place.lat + ',' + place.lon;
 let displayed;
 let pending;
+const markCity = savedCities(select);
 
 function notify(message = '', action) {
   byId('message').textContent = message;
@@ -67,6 +69,7 @@ function expired(report) {
 
 function display(place, report, cached) {
   displayed = {place, report, cached};
+  markCity(place);
   ui.stale = expired(report);
   ui.hour = -1;
   byId('hourly').scrollTo({left: 0, behavior: 'instant'});
@@ -159,6 +162,7 @@ byId('close').onclick = byId('cancel').onclick = () => {
   input.focus();
 };
 document.addEventListener('keydown', event => {
+  if (byId('saved').open) return;
   if (event.key === 'Escape' && (pending || !byId('choices').hidden)) {
     event.preventDefault();
     byId('close').click();

@@ -37,6 +37,16 @@ try {
     await page.locator('#history').click();
     await page.mouse.move(0, 0);
     await capture('rain-history');
+    await page.locator('#saveCity').click();
+    await page.locator('#cityInput').fill('朝阳');
+    await page.locator('#cityInput').press('Enter');
+    await page.locator('#matches button').first().click();
+    await page.locator('#region').filter({hasText: '辽宁省'}).waitFor();
+    await page.locator('#saveCity').click();
+    await page.locator('#openSaved').click();
+    await page.locator('#savedStatus').filter({hasText: /^$/}).waitFor({ state: 'attached' });
+    await page.mouse.move(0, 0);
+    await page.screenshot({ path: new URL('saved-' + width + '.png', folder).pathname });
     await page.close();
   }
 } finally {
