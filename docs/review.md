@@ -62,3 +62,13 @@ Playwright 通过真实按钮完成两地“朝阳”的收藏和重载、按坐
 在 390 和 1440 宽度使用未拦截的真实入口重新请求默认天气并搜索杭州，两个域名均返回 net::ERR_TUNNEL_CONNECTION_FAILED。保留手动查询和重试，未出现天气数值或未捕获异常。成功、空值、零值和跨日切换通过 tests/departure.spec.js 的合成响应验证。
 
 另用美国纽约 2026 年 11 月 1 日回拨样本验证两个 01:00 各自对应 15 与 24 km/h。首次测试错误地沿用了基准样本从午夜算起 4 小时 46 分的日出，却断言 06:46。页面按回拨后的时区正确显示 03:46。已给该用例明确输入 06:46（UTC−5）对应的绝对时刻，再检验时区转换。
+
+## #10 出行时刻与白昼进度
+
+复查 390 和 1440 宽度的入口，极昼、极夜与缺失事件原先均显示两条横线。按 [Open-Meteo 文档](https://open-meteo.com/en/docs)、上游 [cb8253f 的太阳事件计算](https://github.com/open-meteo/open-meteo/blob/cb8253f6b00bbf22edcbca460421ab85a434cae3/Sources/App/Helper/Solar/SunRiseSet.swift#L18-L55)和[极区测试](https://github.com/open-meteo/open-meteo/blob/cb8253f6b00bbf22edcbca460421ab85a434cae3/Tests/AppTests/ZensunTests.swift#L144-L165)，先比较原始秒数。仅当日出等于该日 daily.time 且日落等于它或恰迟 86400 秒时，分别解释为极夜或极昼。普通事件相减得近似昼长，避免额外请求。没有使用受云量影响的 sunshine_duration，不把白昼算作实际晴天。
+
+时长用绝对时刻，显示用当地时区，预报中心值来自模型或选中的小时。保留上一日事件，用相邻完整日出至日落区间覆盖凌晨出行，兼容[次日凌晨才日落](https://github.com/open-meteo/open-meteo/blob/cb8253f6b00bbf22edcbca460421ab85a434cae3/Tests/AppTests/ZensunTests.swift#L105-L125)。不猜缺测区间，日落后若缺少下一次日出只说明已经日落。普通日期弧线中的实线和光点按时长比例定位，同时给出文字。弧线高度没有物理含义。
+
+参考 [Rain 7b2ce68，MIT](https://github.com/darkmoonight/Rain/blob/7b2ce68c623d6e247d793eba56709af8f70a8d11/LICENSE) 的[日出日落展示](https://github.com/darkmoonight/Rain/blob/7b2ce68c623d6e247d793eba56709af8f70a8d11/lib/features/weather/presentation/widgets/astro_card.dart#L144-L176)、[时长测试](https://github.com/darkmoonight/Rain/blob/7b2ce68c623d6e247d793eba56709af8f70a8d11/test/core/weather/time_index_helper_test.dart#L220-L238)，以及 [Cielo Weather Card df0613e，MIT](https://github.com/fabioscarparo/cielo-weather-card/blob/df0613e1c40cde3db74d3773310929576c58894a/LICENSE) 的[事件定位](https://github.com/fabioscarparo/cielo-weather-card/blob/df0613e1c40cde3db74d3773310929576c58894a/src/80-graph.js#L159-L168)和[边界测试](https://github.com/fabioscarparo/cielo-weather-card/blob/df0613e1c40cde3db74d3773310929576c58894a/tests/astro.test.mjs#L30-L44)。独立绘制山色和弧线，未引入上游代码、外部字体或绘图库。
+
+可用 tests/daylight.test.js 与 tests/daylight.spec.js 复现。覆盖相邻日期、极区标记、错序和缺测、夏令时跳时、光点几何位置、390 触摸、320 防溢出、1440 键盘与减动效。截图和成功场景均使用明确标记的测试数据。
