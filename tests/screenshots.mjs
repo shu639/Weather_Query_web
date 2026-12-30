@@ -47,6 +47,12 @@ try {
     await tomorrow.click();
     await page.mouse.move(0, 0);
     await capture('compare');
+    const range = page.locator('#planRange');
+    await range.press('End');
+    await range.press('ArrowLeft');
+    await range.press('ArrowLeft');
+    await page.locator('#planTime').filter({hasText: '21:00'}).waitFor();
+    await capture('planner');
     await tomorrow.click();
     const hours = page.locator('#hourly button');
     await page.locator('#rainChart').click();

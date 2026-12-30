@@ -78,3 +78,26 @@ Playwright 通过真实按钮完成两地“朝阳”的收藏和重载、按坐
 同一个 Chromium 脚本在 390 与 1440 上从降水摘要开始按 Tab 到一周预报，未开启小时预览时由 26 次降为 2 次。选次日 13 时后切图重新进入，会回到 13 时。左移焦点到 12 时但尚未确认，此时推进 61 分钟使页面标记过期，焦点仍在 12 时，选中项仍是 13 时。翻页到看不见第一小时再点下方“返回现在”，该小时横向可见比例从 0 恢复到 100%。两个宽度各发出一次天气请求。上述场景用固定时钟与合成响应验证，自动回归见 tests/hour-focus.spec.js。
 
 遵循 [WAI-ARIA 工具栏键盘模式](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/)和[移动 Tab 停靠点](https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/#kbd_roving_tabindex)。参考 Radix Primitives [c86dc05，MIT](https://github.com/radix-ui/primitives/blob/c86dc05ec93f24ef1a1475d551124abd7335365a/LICENSE) 的[焦点与修饰键处理](https://github.com/radix-ui/primitives/blob/c86dc05ec93f24ef1a1475d551124abd7335365a/packages/react/roving-focus/src/roving-focus-group.tsx#L462-L535)和[正反向 Tab 测试](https://github.com/radix-ui/primitives/blob/c86dc05ec93f24ef1a1475d551124abd7335365a/packages/react/roving-focus/src/roving-focus-group.test.tsx#L1019-L1084)，以原生按钮独立实现。没有小时数据时不提供空工具栏。逐日折叠面板仍允许逐个标题按 Tab 浏览。
+
+## #14 在日期内拖动分时预报
+
+在 390 和 1440 宽度下以当地 13:30 打开页面，原来的首页小时轴止于次日 13:00。展开次日只有日最高概率和温差，无法看明晚 21 时。现在保留首页的滚动 24 小时与未来 6 小时降水摘要，逐日日期下可独立查看分时曲线。选点同时更新天气、昼夜、气温、体感、10 米风速、2 米相对湿度和降水区间。区间起点按绝对时刻减 3600 秒，再分别转当地时间。温度断档不连线，只有一个样本时保留读数并禁用滑动。无样本明确提示，不借用邻日。
+
+### 数据量与计量
+
+按 [Open-Meteo 官方文档](https://open-meteo.com/en/docs)保留 past_days=7 与 forecast_days=7，独立设置 forecast_hours=170，未请求历史小时。核对了上游固定提交 [cb8253f 的时间窗口](https://github.com/open-meteo/open-meteo/blob/cb8253f6b00bbf22edcbca460421ab85a434cae3/Sources/App/Helper/ForecastapiQuery.swift#L448-L514)和[边界测试](https://github.com/open-meteo/open-meteo/blob/cb8253f6b00bbf22edcbca460421ab85a434cae3/Tests/AppTests/ApiTests.swift#L48-L65)。七个普通日共 168 小时，给回拨与非整点偏移各留一个样本。按 UNIX 秒去重排序，取模型时刻之后的点，再按地点 IANA 日期分组，仅保留首页和七个预报日期需要的记录。首页与日期面板引用同一组读数。逐日汇总值仍直接来自服务端。缺值和断档不做插值。
+
+| 固定 13:30 合成响应 | JSON 字节 | gzip 字节 |
+| --- | ---: | ---: |
+| 26 个小时样本 | 2592 | 913 |
+| 170 个小时样本 | 6774 | 1654 |
+
+同一合成响应截取后用 Node 24 的 JSON.stringify 与 gzipSync 测量，命令为 `node tests/forecast-size.mjs`。实际网络体积取决于供应商返回的数值、元数据和传输编码。单次选城仍只发一次天气 HTTP 请求，保留 6 个当前、7 个逐小时、7 个逐日变量。按固定版[控制器](https://github.com/open-meteo/open-meteo/blob/cb8253f6b00bbf22edcbca460421ab85a434cae3/Sources/App/Controllers/ForecastapiController.swift#L301-L351)、[权重计算](https://github.com/open-meteo/open-meteo/blob/cb8253f6b00bbf22edcbca460421ab85a434cae3/Sources/App/Helper/Writer/ForecastApiResult.swift#L259-L279)和[计量测试](https://github.com/open-meteo/open-meteo/blob/cb8253f6b00bbf22edcbca460421ab85a434cae3/Tests/AppTests/OutputformatTests.swift#L267-L317)，单地点默认模型下扩展前后预计均约为 2 个调用单位。未核实线上账单，实际以[用量说明](https://open-meteo.com/en/pricing)及[条款](https://open-meteo.com/en/terms)为准。免费端点仅供非商业使用，注意每分钟 600、每小时 5000 和每天 10000 的限制。只核查上游服务端行为，未复制服务端代码。
+
+### 参考与验收
+
+- 参考 [Cielo Weather Card df0613e，MIT](https://github.com/fabioscarparo/cielo-weather-card/blob/df0613e1c40cde3db74d3773310929576c58894a/LICENSE) 的[按当地日期分组](https://github.com/fabioscarparo/cielo-weather-card/blob/df0613e1c40cde3db74d3773310929576c58894a/src/90-card.js#L1499-L1511)和[跨时区测试](https://github.com/fabioscarparo/cielo-weather-card/blob/df0613e1c40cde3db74d3773310929576c58894a/tests/card.test.mjs#L599-L616)。分时图选点和空值处理参考 [Rain 7b2ce68，MIT](https://github.com/darkmoonight/Rain/blob/7b2ce68c623d6e247d793eba56709af8f70a8d11/LICENSE) 的[逐日详情交互](https://github.com/darkmoonight/Rain/blob/7b2ce68c623d6e247d793eba56709af8f70a8d11/lib/features/weather/presentation/widgets/daily/daily_card_info.dart#L131-L157)与[曲线测试](https://github.com/darkmoonight/Rain/blob/7b2ce68c623d6e247d793eba56709af8f70a8d11/test/features/weather/presentation/widgets/charts/hourly_chart_series_test.dart#L38-L63)。原生 range、SVG 与 CSS 独立实现，无新增前端依赖。
+- 在未拦截的请求中，用页面同一套参数分别查询北京地名和北京天气。两个请求均在 CONNECT 阶段收到 403，应用未获得上游 JSON。未验证真实气象读数、线上计量或 CORS。没有转发到其他服务。
+- 在固定时钟和合成响应中从首页搜索朝阳，选择辽宁省后展开明天，390 宽用触屏事件从 12 时拖到 21 时，1440 宽用键盘到达同一时刻。加载默认城市和切换地点各一次天气请求，地名查询一次，之后切时不再请求。收起恢复日期按钮焦点。另测 320 宽度、减动效、axe、单位切换、空值和零值、过期重绘、整日缺失及末日。
+- 纽约 2026-11-01 的 1793509200 和 1793512800 两个时间戳在当地都是 01:00，测试赋予不同温度及降水概率，分别验证 00:00 GMT-4 至 01:00 GMT-4 和 01:00 GMT-4 至 01:00 GMT-5。加德满都 1793470500 为当地 11 月 1 日 00:00，降水区间从前日 23:00 开始。另测春季跳时与查塔姆群岛的 45 分钟偏移。
+- [13 秒触屏录像](demos/day-planner.mp4)从 390×844 Chromium 实际采帧，统一调整为 13 秒，无声。黄色数据提示与触摸圈只在录制脚本中出现。截图与录像均采用合成数据。首次检查发现模拟小时峰值高于模拟日高，已经修正后续六天的测试样本并重新录制。生产页面始终直接读取 API 字段。
