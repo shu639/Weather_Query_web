@@ -1,4 +1,5 @@
 import { dayComparison, rangeScale } from './temperature.js';
+import { daylightAt, formatDuration } from './daylight.js';
 import { condition } from './weather.js';
 import { paintScene } from './scene.js';
 
@@ -25,6 +26,34 @@ function solarLabel(timestamp, date) {
   return (timestamp.slice(0, 10) < date ? '前日 ' : '次日 ') + clock(timestamp);
 }
 const iconUrl = icon => './icons/' + icon + '.svg';
+
+function polarLabel(polar) {
+  return polar === 'day' ? '极昼' : '极夜';
+}
+
+function renderDaylight(report, preview, date, time) {
+  const { phase, cycle, progress, duration, remaining } =
+    daylightAt(report.solar, date, preview?.validAt ?? report.validAt);
+  const panel = byId('daylight');
+  panel.dataset.phase = phase;
+  panel.dataset.twilight = phase === 'day' && (progress < .15 || progress > .85);
+  panel.style.setProperty('--sun-progress', progress ?? 0);
+  let message;
+  if (cycle?.polar) message = cycle.polar === 'day' ? '极昼 · 太阳全天不落' : '极夜 · 太阳全天不升起';
+  else if (phase === 'unknown') message = '升落时间暂缺';
+  else if (remaining == null) message = '当日已日落';
+  else {
+    const event = phase === 'day' ? '日落' : '日出';
+    message = '距' + event + (remaining < 30000 ? '' : '约 ') + formatDuration(remaining);
+  }
+  byId('sunEvent').textContent = message;
+  byId('sunDuration').textContent = duration ? '昼长约 ' + formatDuration(duration) : '';
+  byId('sunrise').textContent = solarLabel(cycle?.sunrise, date);
+  byId('sunset').textContent = solarLabel(cycle?.sunset, date);
+  byId('sunTimeLabel').textContent = preview ? '预报' : '模型';
+  byId('sunTime').textContent = time;
+  return message;
+}
 
 function weatherIcon(code, isDay) {
   const { icon, label } = condition(code, isDay);
@@ -210,10 +239,9 @@ function renderDays(report, ui, temp) {
       const other = history ? days[i - 1] : i === 0 ? report.history.at(-1) : days[0];
       const reference = history || stale ? (other && dateLabel(other.date)) : i === 0 ? '昨天' : '今天';
       const detail = comparison(day, other, reference, unit, temp);
-      const summary = history
-        ? '历史均温 ' + temp(day.mean)
-        : condition(day.code, true).label + ' · 日出 ' + solarLabel(day.sunrise, day.date)
-          + ' · 日落 ' + solarLabel(day.sunset, day.date);
+      const events = day.polar ? polarLabel(day.polar)
+        : '日出 ' + solarLabel(day.sunrise, day.date) + ' · 日落 ' + solarLabel(day.sunset, day.date);
+      const summary = history ? '历史均温 ' + temp(day.mean) : condition(day.code, true).label + ' · ' + events;
       detail.append(element('span', summary, 'day-summary'));
       info.append(detail);
     }
@@ -273,13 +301,14 @@ export function render({place, report, cached}, ui, onHour, repaint = true, prev
   const wind = value(reading.wind, ' km/h');
   const humidity = value(reading.humidity, '%');
   const rain = preview ? '前 1 小时降水概率 ' + value(preview.probability, '%') : '';
+  const sunEvent = renderDaylight(report, preview, date, time);
   byId('previewRain').textContent = rain;
   const hourReading = byId('hourReading');
   if (preview) {
     hourReading.replaceChildren(
       element('strong', dateLabel(date) + ' ' + time + ' · ' + label + ' ' + temp(reading.temp)),
       element('span', feels + ' · ' + rain),
-      element('span', '风速 ' + wind + '，湿度 ' + humidity, 'sr'),
+      element('span', '风速 ' + wind + '，湿度 ' + humidity + '，' + sunEvent, 'sr'),
     );
   } else hourReading.replaceChildren();
   byId('rainChart').setAttribute('aria-pressed', ui.rain);
@@ -294,14 +323,11 @@ export function render({place, report, cached}, ui, onHour, repaint = true, prev
   byId('high').textContent = '最高 ' + temp(today.max);
   byId('low').textContent = '最低 ' + temp(today.min);
   byId('asOf').textContent = (cached ? '缓存 · ' : '') + '模型数据 · ' + timezone;
-  const day = future.find(item => item.date === date);
   byId('details').setAttribute('aria-label', preview ? dateLabel(date) + ' ' + time + ' 预报详情' : '当前天气详情');
   byId('windTitle').textContent = preview ? '预报风速' : '当前风速';
   byId('humidityTitle').textContent = preview ? '预报湿度' : '当前湿度';
   byId('windSpeed').textContent = wind;
   byId('humidity').textContent = humidity;
-  byId('sunrise').textContent = solarLabel(day?.sunrise, date);
-  byId('sunset').textContent = solarLabel(day?.sunset, date);
   byId('stale').textContent = stale
     ? '数据已过期，仅供参考。请刷新后再查看当前天气。' : '';
   if (previewOnly) {

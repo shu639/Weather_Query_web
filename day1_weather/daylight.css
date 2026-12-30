@@ -1,0 +1,101 @@
+/* The dot follows elapsed daylight on a quadratic arc. It is not solar altitude. */
+@property --sun-progress {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+.panel.details { overflow: hidden; padding: 0; align-self: start; }
+.conditions { display: grid; grid-template-columns: 1fr 1fr; padding: 14px 8px; }
+.conditions div, .sun-labels div {
+  display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+}
+.conditions div + div { border-left: 1px solid var(--line); }
+.details dd { margin: 0; }
+#daylight {
+  --veil: #d9f4fb;
+  --horizon: #ffebc8;
+  --rock: #acd4db;
+  --land: #8fc4cc;
+  --track: #6a8f9c;
+  --sun: #fb971c;
+  --x: calc((18 + 284 * var(--sun-progress)) / 320 * 100%);
+  --y: calc((56 - 156 * var(--sun-progress) * (1 - var(--sun-progress))) / 72 * 100%);
+  color: #12354c;
+  background: linear-gradient(180deg,var(--veil),var(--horizon) 68%,var(--land) 70%);
+  border-top: 1px solid var(--line);
+}
+#daylight[data-twilight="true"] {
+  --veil: #ffdfc7;
+  --horizon: #ffca85;
+  --rock: #e4ada1;
+  --land: #d9a59c;
+  --track: #a26355;
+  --sun: #ed6617;
+}
+#daylight:is([data-phase="after"], [data-phase="before"], [data-phase="polar-night"]) {
+  --veil: #172f50;
+  --horizon: #605d90;
+  --rock: #344b73;
+  --land: #243e63;
+  --track: #a3bfdf;
+  color: #f0f6ff;
+}
+.sun-summary {
+  display: flex; justify-content: space-between; align-items: baseline;
+  padding: 13px 20px 0; flex-wrap: wrap; gap: 2px 8px; font-size: 15px;
+}
+#sunDuration { font-size: 13px; }
+.sun-plot { height: 75px; position: relative; }
+.sun-plot svg { width: 100%; height: 100%; stroke-width: 1.4; display: block; }
+.sun-plot .ridge { fill: var(--rock); stroke: none; }
+.sun-plot .ridgeline { fill: var(--land); stroke: none; }
+.sun-plot .arc { stroke: var(--track); }
+.sun-plot .stars { display: none; }
+#daylight:is([data-phase="before"], [data-phase="after"], [data-phase="polar-night"]) .stars { display: block; }
+.sun-plot .elapsed {
+  clip-path: inset(0 calc(100% - var(--x)) 0 0);
+  stroke: var(--sun); stroke-width: 2;
+}
+.sun-point {
+  position: absolute; top: var(--y); left: var(--x); translate: -50% -50%;
+  width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff8e4;
+  background: var(--sun); box-shadow: 0 0 0 6px #fff4d973, 0 0 0 12px #fff6eb45;
+}
+#daylight:not([data-phase="day"]) :is(.elapsed, .sun-point) { display: none; }
+#daylight:is([data-phase="unknown"], [data-phase^="polar"]) .arc { display: none; }
+#daylight[data-phase="unknown"] { background: var(--bg); color: var(--ink); }
+#daylight[data-phase="unknown"] .sun-plot { display: none; }
+.sun-labels {
+  padding: 0 20px 12px;
+  display: grid; grid-template-columns: 1fr auto 1fr; gap: 4px;
+}
+.sun-labels div { gap: 4px; }
+.sun-labels div:first-child { justify-content: start; }
+.sun-labels div:last-child { justify-content: end; }
+.sun-labels dt { font-size: 13px; color: inherit; }
+.sun-labels dd { font-size: 15px; }
+#daylight[data-phase="unknown"] .sun-labels { padding-top: 10px; }
+@media (prefers-reduced-motion: no-preference) {
+  #daylight[data-phase="day"] { transition: --sun-progress .38s cubic-bezier(.22,.7,.25,1); }
+}
+@media (min-width: 851px) {
+  #daily { display: flex; }
+  #daily ol { display: flex; flex-direction: column; width: 100%; }
+  #daily li { display: flex; flex-direction: column; flex: 1 0 auto; }
+  #daily li > button { flex: 1; }
+}
+@media (max-width: 650px) {
+  .conditions { padding-block: 12px; }
+  .conditions div { gap: 3px 7px; }
+  .sun-summary { font-size: 14px; padding: 11px 13px 0; }
+  .sun-labels { padding: 0 13px 11px; }
+  .sun-labels dt, #sunDuration { font-size: 12px; }
+  .sun-labels dd { font-size: 14px; }
+  .sun-plot { height: 68px; }
+}
+@media (max-width: 370px) {
+  .sun-summary { font-size: 13px; padding-inline: 10px; }
+  .sun-labels { padding-inline: 10px; }
+  .sun-labels dd { font-size: 13px; }
+  .conditions div { gap: 3px; }
+}
