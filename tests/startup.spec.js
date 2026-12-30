@@ -143,7 +143,9 @@ test.describe('mobile default city', () => {
     await seed(page, places);
     await page.locator('#openSaved').tap();
     const chosen = toggle(page, places[0]);
+    const before = await chosen.boundingBox();
     await chosen.tap();
+    expect(Math.abs((await chosen.boundingBox()).y - before.y)).toBeLessThan(2);
     await expect(chosen).toHaveAttribute('aria-pressed', 'true');
     const dialog = page.locator('#saved');
     expect(await dialog.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);

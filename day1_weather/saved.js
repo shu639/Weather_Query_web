@@ -77,7 +77,7 @@ export function savedCities(select, fallback) {
     byId('savedCount').textContent = items.length;
     byId('savedEmpty').hidden = items.length > 0;
     byId('storageInfo').textContent = persistent
-      ? '仅保存在此浏览器，最多 8 个。设为默认后，下次打开会自动查询该城市。'
+      ? '仅保存在此浏览器，最多 8 个。取消默认后，下次打开将查询' + fallback.name + '。'
       : '浏览器存储不可用，更改仅在本页有效，无法设置默认城市。';
     list.replaceChildren();
     for (const [index, place] of items.entries()) {
@@ -110,8 +110,7 @@ export function savedCities(select, fallback) {
           const fields = clean(item);
           return item === selected && !place.startup ? { ...fields, startup: true } : fields;
         });
-        write(next, place.startup ? '已取消默认，下次打开查询' + fallback.name
-          : '下次打开查询' + place.name, true);
+        write(next, place.startup ? '已取消默认城市。' : '已更新默认城市，当前天气不变。', true);
       };
       const remove = element('button', '移除', 'remove');
       remove.setAttribute('aria-label', '移除 ' + place.name + ' ' + details + ' ' + coords);

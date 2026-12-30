@@ -76,6 +76,11 @@ try {
     await page.locator('#savedStatus').filter({hasText: /^$/}).waitFor({ state: 'attached' });
     await page.mouse.move(0, 0);
     await page.screenshot({ path: new URL('saved-' + width + '.png', folder).pathname });
+    const preferred = page.locator('#savedList .startup').first();
+    if (phone) await preferred.tap();
+    else await preferred.press('Space');
+    await page.locator('#startupPlace').filter({hasText: '辽宁省'}).waitFor();
+    await page.screenshot({ path: new URL('startup-' + width + '.png', folder).pathname });
     await page.close();
   }
 } finally {

@@ -500,7 +500,11 @@ footer { color: var(--subtle); font-size: 13px; padding: 25px 0 30px; flex-wrap:
   height: auto; fill: none; stroke: none; pointer-events: none;
 }
 #startupCard span { font-size: 13px; }
-#startupPlace { font-size: 17px; margin-top: 3px; overflow-wrap: anywhere; }
+#startupPlace {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; overflow-wrap: anywhere; font-size: 17px; margin-top: 3px;
+}
+#savedNotice { min-height: 1.5em; }
 #savedList .visit { min-width: 0; }
 .visit strong, .visit span, .visit small { min-width: 0; }
 .startup {
