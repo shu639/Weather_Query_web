@@ -36,3 +36,7 @@ Playwright 通过真实按钮完成两地“朝阳”的收藏和重载、按坐
 390 宽的浏览器一次显示约 5 个预报点。复用现有降水概率数组，优先找到接下来 6 小时内结束、概率已知且最高的一小时。向前减 3600 秒得到区间起点，两个端点再转当地时区。跨日标“次日”，夏令时切换窗口显示 GMT 偏移。即便数组漏掉某个时刻，也不向后扩大时间范围。温度曲线遇到断档会断开。窗口按页面时钟更新，切回前台也会检查时效，无轮询和额外请求。
 
 借鉴 Weather Forecast Extended 固定提交 [7cc8086，MIT](https://github.com/Thyraz/weather-forecast-extended/blob/7cc8086bb2f7b093c921719e70725be1693e0afa/LICENSE.md) 的[小时轨道定位](https://github.com/Thyraz/weather-forecast-extended/blob/7cc8086bb2f7b093c921719e70725be1693e0afa/src/weather-forecast-extended.ts#L1803-L1843)、[区分概率与降水量](https://github.com/Thyraz/weather-forecast-extended/blob/7cc8086bb2f7b093c921719e70725be1693e0afa/src/components/wfe-hourly-list.ts#L188-L235)和[跨日标签测试](https://github.com/Thyraz/weather-forecast-extended/blob/7cc8086bb2f7b093c921719e70725be1693e0afa/tests/forecast-edge.test.mjs#L20-L53)。独立实现并加入键盘焦点、重复点击保护和夏令时回拨覆盖，未分发其源文件。
+
+## 集成结果
+
+在包含 #1、#2 和 #4 的分支上复跑通过 12 项 Node 测试和 22 项 Playwright 场景。第六小时在 390 宽设备上初始露出不足 1% 的边缘，点降水摘要后验证至少 98% 的目标进入视口、焦点正确、重复点击仍选中且没有额外天气请求。另覆盖时段缺值、全零、缓存过期与夏令时回拨。截长图时 Chromium 会重新吸附横向列表，截图脚本按完整页面高度调整后再确认选中的小时在视口内，避免预报时刻滑出图外。
