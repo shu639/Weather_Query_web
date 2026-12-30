@@ -122,6 +122,7 @@ form button, #retry { padding: 0 23px; color: white; background: #006c70; }
 #matches small { margin-left: auto; }
 #feedback { padding: 9px 14px 9px 20px; justify-content: space-between; font-size: 14px; }
 #feedback button { flex: none; }
+#message { min-width: 0; overflow-wrap: anywhere; }
 #stale:not(:empty) { background: #ffefcb; color: #6e4400; border-radius: 12px; padding: 12px 16px; margin-top: 14px; }
 #hero {
   position: relative;
@@ -485,4 +486,34 @@ footer { color: var(--subtle); font-size: 13px; padding: 25px 0 30px; flex-wrap:
   #peak { font-size: 12px; gap: 4px; }
   #peak svg { width: 15px; }
   #peak svg:first-child { display: none; }
+}
+
+/* A default is chosen explicitly in the saved list, independent of its order. */
+#startupCard {
+  background: linear-gradient(120deg, #e4f6f5 30%, #f8edce);
+  color: #143f50; border-radius: 14px;
+  display: flex; flex-direction: column; justify-content: center; position: relative;
+  overflow: hidden; min-height: 85px; padding: 13px 42% 13px 16px; margin-block: 7px 13px;
+}
+#startupCard svg {
+  position: absolute; right: 0; bottom: 0; width: min(43%, 165px);
+  height: auto; fill: none; stroke: none; pointer-events: none;
+}
+#startupCard span { font-size: 13px; }
+#startupPlace { font-size: 17px; margin-top: 3px; overflow-wrap: anywhere; }
+#savedList .visit { min-width: 0; }
+.visit strong, .visit span, .visit small { min-width: 0; }
+.startup {
+  padding: 0 10px; background: var(--tone); color: var(--accent);
+  font-size: 14px; flex: none; border-radius: 10px;
+}
+.startup[aria-pressed="true"] { background: var(--accent); color: var(--paper); }
+@media (max-width: 440px) {
+  #saved { padding: 14px; width: calc(100% - 22px); }
+  #savedList li { gap: 3px; }
+  #savedList .visit { padding-inline: 4px; }
+  #savedList .remove { padding-inline: 7px; }
+  .startup { font-size: 13px; padding-inline: 7px; }
+  #startupCard { padding-left: 12px; }
+  #startupPlace { font-size: 16px; }
 }

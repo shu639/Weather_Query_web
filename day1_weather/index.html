@@ -43,6 +43,21 @@
   </header>
   <dialog id="saved" aria-labelledby="savedTitle" aria-describedby="storageInfo">
     <div class="row"><h2 id="savedTitle">收藏的城市</h2><button id="closeSaved">关闭</button></div>
+    <div id="startupCard">
+      <svg viewBox="0 0 165 85" aria-hidden="true">
+        <circle cx="106" cy="30" r="27" fill="#ffedbb" opacity=".45"/>
+        <circle cx="106" cy="30" r="18" fill="#ffbc5d"/>
+        <path fill="#88bac3" d="M0 75L39 50 60 58 95 32 122 52 167 27V85H0Z"/>
+        <path fill="#4e8b98" d="M0 80L58 62 80 65 136 42 165 56V85H0Z"/>
+        <path fill="#21566b" d="M0 86L49 72 79 76 119 63 135 68 165 46V86Z"/>
+        <path fill="#fff3d7" d="M65 69V49L80 37 95 49V69Z"/>
+        <path fill="#297283" d="M77 69V57H84V69ZM70 53H74V59H70ZM87 53H91V59H87Z"/>
+        <path fill="#e36838" d="M58 51L80 32 102 51H95L80 39 65 51Z"/>
+        <path fill="#174b55" d="M119 75L132 55 125 58 134 41 129 42 137 20 146 42 141 41 150 58 143 55 156 75Z"/>
+        <path fill="#113d51" d="M0 85L44 79 70 80 103 73 136 76 165 63V85Z"/>
+      </svg>
+      <span>下次打开时查询</span><strong id="startupPlace"></strong>
+    </div>
     <p id="storageInfo"></p>
     <p id="savedEmpty">查到天气后，点城市名旁的星标即可收藏。</p>
     <ul id="savedList"></ul>

@@ -15,7 +15,7 @@ const ui = { unit: 'C', history: false, stale: false, hour: -1, rain: false, ope
 const key = place => place.lat + ',' + place.lon;
 let displayed;
 let pending;
-const markCity = savedCities(select);
+const { initial, markCity } = savedCities(select, cities[0]);
 
 function notify(message = '', action) {
   byId('message').textContent = message;
@@ -36,7 +36,7 @@ function stop() {
 }
 
 // Abort network work and guard both success and failure against a newer request.
-async function run(message, load, done, retry) {
+async function run(message, load, done, retry, target = '') {
   stop();
   const controller = new AbortController();
   pending = controller;
@@ -50,7 +50,7 @@ async function run(message, load, done, retry) {
     pending = null;
     const reason = controller.signal.aborted ? '请求超时，请检查网络后重试。' : error.message;
     const old = displayed ? ' 仍显示' + displayed.place.name + '上次查询的结果。' : '';
-    notify(reason + old, retry);
+    notify((target ? target + ' · ' : '') + reason + old, retry);
     return;
   } finally {
     clearTimeout(timer);
@@ -135,11 +135,12 @@ function select(place, refresh = false) {
     return;
   }
   const old = displayed ? ' 仍显示' + displayed.place.name + '上次查询的结果。' : '';
-  run('正在查询' + place.name + '天气…' + old, signal => fetchWeather(place, signal), report => {
+  const target = [place.name, region(place)].filter(Boolean).join(' · ');
+  run('正在查询' + target + '天气…' + old, signal => fetchWeather(place, signal), report => {
     cache.set(id, { report, saved: Date.now() });
     if (cache.size > 10) cache.delete(cache.keys().next().value);
     display(place, report, false);
-  }, () => select(place, true));
+  }, () => select(place, true), target);
 }
 
 function choices(places) {
@@ -237,4 +238,4 @@ document.addEventListener('visibilitychange', checkAge);
 setInterval(checkAge, 60000);
 
 paintScene(byId('scene'), 'unknown', null);
-select(cities[0]);
+select(initial);
