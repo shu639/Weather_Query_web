@@ -429,3 +429,31 @@ footer { color: var(--subtle); font-size: 13px; padding: 25px 0 30px; flex-wrap:
   #saveCity[aria-pressed="true"] svg { animation: star .36s ease-out; }
   @keyframes star { 50% { transform: scale(1.23) rotate(12deg); } }
 }
+
+/* The banner links to one of the already loaded hourly samples. */
+#peak {
+  width: 100%;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: start;
+  margin-top: 9px;
+  padding: 8px 12px;
+  text-align: left;
+  background: var(--tone);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 500;
+}
+#peak strong { margin-left: auto; flex: none; }
+#peak svg { width: 17px; height: 17px; }
+#peak:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+#peak:not([hidden]) + #hourInfo { margin-top: 6px; }
+@media (max-width: 1040px) {
+  #peak { font-size: 13px; padding: 8px; gap: 5px; }
+}
+@media (max-width: 450px) {
+  #peak { font-size: 12px; gap: 4px; }
+  #peak svg { width: 15px; }
+  #peak svg:first-child { display: none; }
+}

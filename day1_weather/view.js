@@ -55,7 +55,9 @@ function trend(items) {
     if (temp == null) return;
     const x = i * 100 + 50;
     const y = 45 - position(temp) * 38;
-    line += (items[i - 1]?.temp != null ? 'L' : 'M') + x + ' ' + y;
+    const prev = items[i - 1];
+    const adjacent = prev?.temp != null && items[i].validAt - prev.validAt === 3600000;
+    line += (adjacent ? 'L' : 'M') + x + ' ' + y;
     const point = document.createElementNS(ns, 'circle');
     point.setAttribute('cx', x);
     point.setAttribute('cy', y);

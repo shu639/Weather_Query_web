@@ -134,7 +134,7 @@ function normalize(data) {
     .sort(([a], [b]) => a - b)
     .slice(0, 24)
     .map(([t, read]) => ({
-      time: local(t), temp: read('temperature_2m', '°C'), code: read('weather_code'),
+      validAt: t * 1000, time: local(t), temp: read('temperature_2m', '°C'), code: read('weather_code'),
       isDay: daylight(read('is_day')), probability: percent(read('precipitation_probability', '%')),
     }));
 
@@ -175,4 +175,35 @@ export async function fetchWeather({ lat, lon }, signal) {
     hourly: 'temperature_2m,weather_code,is_day,precipitation_probability',
     daily: 'temperature_2m_min,temperature_2m_max,temperature_2m_mean,weather_code,precipitation_probability_max,sunrise,sunset',
   }, signal));
+}
+
+// Probabilities describe the preceding 3600 seconds. Civil times may skip or
+// repeat an hour, so window selection and interval arithmetic use instants.
+export function rainWindow({ validAt, timezone, hourly }, now) {
+  const hour = 3600000;
+  const start = Math.max(validAt, now);
+  let peak;
+  let count = 0;
+  for (const [index, item] of hourly.entries()) {
+    if (item.validAt <= start || item.validAt > start + 6 * hour || item.probability == null) continue;
+    count++;
+    if (!peak || item.probability > peak.probability) peak = { ...item, index };
+  }
+  if (!peak) return null;
+
+  const local = localClock(timezone);
+  const day = local(Math.floor(start / 1000)).slice(0, 10);
+  const offsets = new Intl.DateTimeFormat('en', { timeZone: timezone, timeZoneName: 'shortOffset' });
+  const offset = t => offsets.formatToParts(t).find(p => p.type === 'timeZoneName').value;
+  const transition = offset(start - hour) !== offset(start + 6 * hour);
+  const label = t => {
+    const time = local(t / 1000);
+    const date = time.slice(0, 10);
+    const prefix = date === day ? '' : date > day ? '次日 ' : '前日 ';
+    return prefix + time.slice(11) + (transition ? ' ' + offset(t) : '');
+  };
+  return {
+    index: peak.index, probability: peak.probability, count,
+    interval: label(peak.validAt - hour) + '–' + label(peak.validAt),
+  };
 }
