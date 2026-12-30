@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { FORECAST, clockAt, forecast, mockWeather } from './fixtures.js';
 
 const day = (page, index) => page.locator('#daily > ol > li').nth(index);
-const row = (page, index) => day(page, index).getByRole('button');
+const row = (page, index) => day(page, index).locator(':scope > button');
 const detail = (page, index) => day(page, index).locator('.day-detail');
 const selected = page => page.locator('#daily [aria-expanded="true"]');
 

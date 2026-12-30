@@ -95,8 +95,9 @@ test('one forecast request, local day boundaries and unrounded temperature value
   assert.equal(url.origin + url.pathname, 'https://api.open-meteo.com/v1/forecast');
   for (const [key, value] of Object.entries({
     latitude: '39.9', longitude: '116.4', timezone: 'auto', timeformat: 'unixtime',
-    temperature_unit: 'celsius', wind_speed_unit: 'kmh', past_days: '7', forecast_days: '7', forecast_hours: '26',
+    temperature_unit: 'celsius', wind_speed_unit: 'kmh', past_days: '7', forecast_days: '7', forecast_hours: '170',
   })) assert.equal(url.searchParams.get(key), value);
+  assert.equal(url.searchParams.has('past_hours'), false);
   for (const key of ['hourly', 'current', 'daily']) {
     const { time, ...fields } = fixture()[key];
     assert.deepEqual(url.searchParams.get(key).split(',').sort(), Object.keys(fields).sort());
@@ -181,6 +182,83 @@ test('hourly instants follow daylight saving while daily labels keep the API off
   assert.equal(hourly[23].time, '2026-03-09T01:00');
   assert.equal(future[1].date, '2026-03-09');
   assert.equal(future[1].min, -2);
+});
+
+test('local date groups preserve gaps, discard duplicate and past instants and stop after day seven', async t => {
+  const data = fixture();
+  data.current.time = midnight + 3600;
+  data.hourly = {
+    time: [25, 1, 0, 2, 4, 25, 26, 167, 168, 169].map(h => midnight + h * 3600),
+    temperature_2m: [5, 7, 3, 0, null, 95, 8, 12, 15, 13],
+    precipitation_probability: [65, 75, 2, 15, 0, 90, 51, 35, 66, 44],
+  };
+  respond(t, data);
+  const { byDate, hourly, future } = await fetchWeather(place);
+  assert.deepEqual([...byDate.keys()], future.map(d => d.date));
+  assert.deepEqual([...byDate.values()].map(samples => samples.length), [2, 2, 0, 0, 0, 0, 1]);
+  assert.deepEqual(byDate.get('2026-01-01').map(h => [h.time, h.temp]), [
+    ['2026-01-01T02:00', 0], ['2026-01-01T04:00', null],
+  ]);
+  const tomorrow = byDate.get('2026-01-02');
+  assert.deepEqual(tomorrow.map(h => [h.temp, h.probability]), [[5, 65], [8, 51]]);
+  assert.equal(byDate.get('2026-01-07')[0].time, '2026-01-07T23:00');
+  assert.equal(hourly.length, 3);
+  assert.equal(hourly.at(-1), tomorrow[0]); // inclusive at current + 24 h
+  delete data.hourly;
+  const missing = await fetchWeather(place);
+  assert.deepEqual([...missing.byDate.values()], [[], [], [], [], [], [], []]);
+  assert.deepEqual(missing.hourly, []);
+});
+
+function week(timezone, start, utcOffset, firstHour = 0) {
+  const data = fixture();
+  data.timezone = timezone;
+  data.utc_offset_seconds = utcOffset;
+  data.current.time = seconds(start);
+  const shift = data.current.time - midnight;
+  for (const key of ['time', 'sunrise', 'sunset']) data.daily[key] = data.daily[key].map(t => t + shift);
+  data.hourly = {
+    time: Array.from({ length: 170 }, (_, i) => data.current.time + (i + firstHour) * 3600),
+    temperature_2m: Array.from({ length: 170 }, (_, i) => i % 24),
+  };
+  return data;
+}
+
+test('spring-forward and fall-back dates have 23 and 25 hours without shifting the home strip', async t => {
+  const zone = 'America/New_York';
+  const spring = week(zone, '2026-03-07T00:00:00-05:00', -5 * 3600);
+  const request = respond(t, spring);
+  const first = await fetchWeather(place);
+  const short = first.byDate.get('2026-03-08');
+  assert.equal(short.length, 23);
+  assert.equal(short[2].time, '2026-03-08T03:00');
+  assert.equal(short.at(-1).time, '2026-03-08T23:00');
+  assert.equal(first.hourly.length, 24);
+  assert.equal(first.hourly.at(-1), short[0]);
+
+  const autumn = week(zone, '2026-10-31T00:00:00-04:00', -4 * 3600);
+  request.mock.mockImplementation(async () => Response.json(autumn));
+  const second = await fetchWeather(place);
+  const long = second.byDate.get('2026-11-01');
+  assert.equal(long.length, 25);
+  assert.equal(long[1].time, '2026-11-01T01:00');
+  assert.equal(long[1].time, long[2].time);
+  assert.equal(long[2].validAt - long[1].validAt, 3600000);
+  assert.notEqual(long[1].temp, long[2].temp);
+  assert.equal(long.at(-1).time, '2026-11-01T23:00');
+  assert.equal(second.hourly.length, 24);
+  assert.equal(second.hourly.at(-1), long[0]);
+});
+
+test('a fractional offset and an autumn clock change can require all 170 samples', async t => {
+  const data = week('Pacific/Chatham', '2026-04-05T00:00:00+13:45', 49500, -1);
+  respond(t, data);
+  const { byDate, hourly } = await fetchWeather(place);
+  assert.equal(hourly.length, 24);
+  assert.equal(byDate.size, 7);
+  const last = byDate.get('2026-04-11').at(-1);
+  assert.equal(last.time, '2026-04-11T23:00');
+  assert.equal(last.validAt, data.hourly.time[169] * 1000);
 });
 
 test('fractional UTC offset preserves local midnight, day boundaries and solar instants', async t => {

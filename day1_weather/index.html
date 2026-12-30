@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./scene.css">
   <link rel="stylesheet" href="./daylight.css">
+  <link rel="stylesheet" href="./planner.css">
   <script type="module" src="./script.js"></script>
 </head>
 <body>
@@ -48,6 +49,40 @@
     <p id="savedNotice" role="status"></p>
   </dialog>
   <p id="savedStatus" role="status"></p>
+  <template id="planTemplate">
+    <section id="planner" aria-label="当日分时预报">
+      <p id="planStale" hidden>数据已过期，请刷新后再查看。</p>
+      <div id="planSky">
+        <div id="planScene" aria-hidden="true"></div>
+        <div class="plan-reading">
+          <time id="planTime"></time>
+          <div><strong id="planTemp"></strong><span id="planWeather"></span></div>
+        </div>
+      </div>
+      <dl class="plan-metrics">
+        <div><dt>体感</dt><dd id="planFeels"></dd></div>
+        <div><dt>风速</dt><dd id="planWind"></dd></div>
+        <div><dt>相对湿度</dt><dd id="planHumidity"></dd></div>
+      </dl>
+      <div class="plan-legend">
+        <span>气温 <strong id="planUnit"></strong></span>
+        <span>降水概率 <span id="planInterval"></span> <strong id="planRain"></strong></span>
+      </div>
+      <div id="planTrack">
+        <div id="planPlot" aria-hidden="true"></div>
+        <div id="planCursor" aria-hidden="true"><i></i></div>
+        <div id="planTicks" aria-hidden="true"></div>
+        <input type="range" id="planRange" min="0" step="1" aria-label="选择预报时刻" aria-describedby="planHint">
+      </div>
+      <div class="plan-controls">
+        <button id="planPrev" aria-label="上一个预报时刻"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+        <p id="planHint"></p>
+        <button id="planNext" aria-label="下一个预报时刻"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+        <button id="closePlan">收起</button>
+      </div>
+      <p class="sr" id="planStatus" role="status"></p>
+    </section>
+  </template>
   <main>
     <noscript>请启用 JavaScript 后查询天气。</noscript>
     <div class="quick" role="group" aria-label="热门城市" id="quick"></div>
