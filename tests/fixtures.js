@@ -12,7 +12,7 @@ export const clockAt = (hour = 13) => new Date((midnight + hour * 3600 + 1800) *
 
 export function forecast({ hour = 13, code = 2, temp = 27 } = {}) {
   const days = Array.from({ length: 14 }, (_, i) => midnight + (i - 7) * 86400);
-  const hours = Array.from({ length: 26 }, (_, i) => i + hour);
+  const hours = Array.from({ length: 170 }, (_, i) => i + hour);
   const byHour = profile => hours.map(h => profile[h % 24]);
   const minimum = [18, 18, 16, 19, 20, 21, 20, 19, 18, 20, 22, 21, 18, 17];
   const maximum = [26, 25, 26, 28, 32, 31, 29, 30, 26, 29, 33, 31, 27, 28];

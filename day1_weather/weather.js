@@ -72,6 +72,9 @@ const percent = (n) => Number.isFinite(n) && n >= 0 && n <= 100 ? n : null;
 const daylight = (n) => n === 1 ? true : n === 0 ? false : null;
 const timestamp = (t) => Number.isInteger(t) && t > 0 && t < 1e10;
 const day = 86400;
+// An hourly window can start one sample early at fractional UTC offsets.
+// Leave another hour for a fall-back day within the seven local dates.
+const forecastHours = 7 * 24 + 2;
 
 // Open-Meteo uses the request's fixed UTC offset for daily aggregations, even
 // across DST. Convert individual instants with the place's actual IANA rules.
@@ -139,15 +142,6 @@ function normalize(data) {
     ...conditionsAt((key, unit) => unit && units[key] !== unit ? null : finite(c[key])),
   };
 
-  const hourly = [...rows(data.hourly, data.hourly_units)]
-    .filter(([t]) => t > c.time && t <= c.time + day)
-    .sort(([a], [b]) => a - b)
-    .slice(0, 24)
-    .map(([t, read]) => ({
-      validAt: t * 1000, time: local(t), ...conditionsAt(read),
-      probability: percent(read('precipitation_probability', '%')),
-    }));
-
   const daily = rows(data.daily, data.daily_units);
   const midnight = Math.floor((c.time + offset) / day) * day - offset;
   const history = [];
@@ -176,7 +170,26 @@ function normalize(data) {
       });
     }
   }
-  return { timezone, validAt: c.time * 1000, current, hourly, future, history, solar };
+  // Group the same samples in two ways. The home strip is a rolling 24-hour
+  // interval. Local calendar days can contain 23 or 25 distinct hourly instants.
+  const hourly = [];
+  const byDate = new Map(future.map(({ date }) => [date, []]));
+  const upcoming = [...rows(data.hourly, data.hourly_units)]
+    .filter(([t]) => t > c.time && t <= c.time + forecastHours * 3600)
+    .sort(([a], [b]) => a - b);
+  for (const [t, read] of upcoming) {
+    const time = local(t);
+    const group = byDate.get(time.slice(0, 10));
+    const inStrip = t <= c.time + day && hourly.length < 24;
+    if (!group && !inStrip) continue;
+    const sample = {
+      validAt: t * 1000, time, ...conditionsAt(read),
+      probability: percent(read('precipitation_probability', '%')),
+    };
+    group?.push(sample);
+    if (inStrip) hourly.push(sample);
+  }
+  return { timezone, validAt: c.time * 1000, current, hourly, byDate, future, history, solar };
 }
 
 export async function fetchWeather({ lat, lon }, signal) {
@@ -184,8 +197,8 @@ export async function fetchWeather({ lat, lon }, signal) {
   return normalize(await request('https://api.open-meteo.com/v1/forecast', {
     latitude: lat, longitude: lon, timezone: 'auto', timeformat: 'unixtime',
     temperature_unit: 'celsius', wind_speed_unit: 'kmh', past_days: 7, forecast_days: 7,
-    // Independent hourly window: allow for the current hour and fractional UTC offsets.
-    forecast_hours: 26,
+    // Keeping this explicit avoids requesting past_days worth of hourly history.
+    forecast_hours: forecastHours,
     current: 'temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,wind_speed_10m',
     hourly: 'temperature_2m,weather_code,is_day,precipitation_probability,apparent_temperature,relative_humidity_2m,wind_speed_10m',
     daily: 'temperature_2m_min,temperature_2m_max,temperature_2m_mean,weather_code,precipitation_probability_max,sunrise,sunset',
