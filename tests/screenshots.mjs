@@ -24,7 +24,23 @@ try {
     });
     async function capture(state) {
       await page.evaluate(() => Promise.all([...document.images].map(img => img.decode())));
-      await page.screenshot({ path: new URL(state + '-' + width + '.png', folder).pathname, fullPage: true });
+      // Chromium fullPage can re-snap a horizontal scroller when it expands the
+      // viewport. Set the final capture height first and verify the selected hour.
+      const original = page.viewportSize();
+      const height = await page.evaluate(() => document.documentElement.scrollHeight);
+      await page.setViewportSize({width, height});
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const selected = page.locator('#hourly [aria-pressed=true]');
+      if (await selected.count()) {
+        await selected.evaluate(el => el.scrollIntoView({inline: 'center', block: 'nearest'}));
+        await page.waitForFunction(() => {
+          const rail = document.querySelector('#hourly').getBoundingClientRect();
+          const item = document.querySelector('#hourly [aria-pressed=true]').getBoundingClientRect();
+          return item.left >= rail.left - 1 && item.right <= rail.right + 1;
+        });
+      }
+      await page.screenshot({ path: new URL(state + '-' + width + '.png', folder).pathname });
+      await page.setViewportSize(original);
     }
     await capture('day');
     const hours = page.locator('#hourly button');

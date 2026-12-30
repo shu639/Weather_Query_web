@@ -1,4 +1,4 @@
-import { fetchWeather, searchPlaces } from './weather.js';
+import { fetchWeather, searchPlaces, rainWindow } from './weather.js';
 import { byId, element, moveHours, region, render, updateArrows } from './view.js';
 import { savedCities } from './saved.js';
 import { paintScene } from './scene.js';
@@ -74,10 +74,33 @@ function display(place, report, cached) {
   ui.hour = -1;
   byId('hourly').scrollTo({left: 0, behavior: 'instant'});
   render(displayed, ui, previewHour);
+  showPeak();
   for (const button of byId('quick').children) {
     button.setAttribute('aria-pressed', button.dataset.key === key(place));
   }
   byId('announce').textContent = place.name + '天气已显示，' + byId('date').textContent;
+}
+
+function showPeak() {
+  const button = byId('peak');
+  const peak = !ui.stale && rainWindow(displayed.report, Date.now());
+  button.hidden = !peak;
+  if (!peak) {
+    button.onclick = null;
+    return;
+  }
+  const coverage = peak.count === 6 ? '未来 6 小时' : '未来 6 小时 · 已知 ' + peak.count + '/6';
+  const text = peak.probability > 0 ? peak.interval : '各已知时段';
+  byId('peakInterval').textContent = coverage + ' · ' + text;
+  byId('peakValue').textContent = peak.probability > 0 ? '最高降水概率 ' + peak.probability + '%' : '降水概率 0%';
+  button.onclick = () => {
+    if (ui.hour !== peak.index) previewHour(peak.index);
+    const rail = byId('hourly');
+    const target = rail.querySelectorAll('button')[peak.index];
+    target.focus({preventScroll: true});
+    rail.scrollBy({left: target.getBoundingClientRect().left - rail.getBoundingClientRect().left
+      - (rail.clientWidth - target.offsetWidth) / 2});
+  };
 }
 
 function previewHour(index) {
@@ -203,10 +226,12 @@ toggle(document.querySelectorAll('.units button'), button => { ui.unit = button.
 toggle([byId('future'), byId('history')], button => { ui.history = button.id === 'history'; });
 
 function checkAge() {
-  if (displayed && ui.stale !== expired(displayed.report)) {
+  if (!displayed) return;
+  if (ui.stale !== expired(displayed.report)) {
     ui.stale = expired(displayed.report);
     render(displayed, ui, previewHour, false);
   }
+  showPeak();
 }
 document.addEventListener('visibilitychange', checkAge);
 setInterval(checkAge, 60000);

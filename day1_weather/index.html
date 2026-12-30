@@ -97,6 +97,11 @@
             <button id="forward" aria-label="查看后几小时"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
           </div>
         </div>
+        <button id="peak" hidden aria-controls="hourly">
+          <svg aria-hidden="true"><use href="#drop"/></svg>
+          <span id="peakInterval"></span><strong id="peakValue"></strong>
+          <svg aria-hidden="true"><use href="#arrow"/></svg>
+        </button>
         <div id="hourInfo" hidden><span id="hourReading" role="status"></span><button id="clearHour">返回现在</button></div>
         <div id="hourly" tabindex="0" role="region" aria-label="逐小时天气，可横向滚动"></div>
         <p class="note"><svg aria-hidden="true"><use href="#drop"/></svg>降水概率对应标注时刻前 1 小时</p>
