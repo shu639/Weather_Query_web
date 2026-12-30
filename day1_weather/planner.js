@@ -38,7 +38,8 @@ function drawPlot(plot, ticks, samples, labels) {
   plot.prepend(svg);
   const count = Math.min(samples.length, 5);
   for (let j = 0; j < count; j++) {
-    const i = count < 2 ? 0 : Math.round(j * (samples.length - 1) / (count - 1));
+    const span = samples.length >= 16 ? samples.length : samples.length - 1;
+    const i = count < 2 ? 0 : Math.min(samples.length - 1, Math.round(j * span / (count - 1)));
     const tick = document.createElement('span');
     tick.style.left = position(i, samples.length) + '%';
     tick.textContent = labels[i];
@@ -55,6 +56,7 @@ export function dayPlanner({ hours, day, ui, row, temp, hourLabel, timezone }) {
   const labels = hours.map(h => hourLabel(h, hours));
   const interval = rainIntervals(timezone, day.date, hours[0].validAt - hour, hours[last].validAt);
   const intervals = hours.map(h => interval(h.validAt));
+  if (intervals.some(text => text.includes('GMT'))) el.planInterval.closest('.plan-legend').classList.add('extended');
   const height = drawPlot(el.planPlot, el.planTicks, hours, labels);
   const gap = hours.some((_, i) => i && !adjacent(hours, i));
   el.planner.setAttribute('aria-label', day.date + ' 分时预报 · ' + timezone);
@@ -90,8 +92,10 @@ export function dayPlanner({ hours, day, ui, row, temp, hourLabel, timezone }) {
     const point = el.planCursor.firstElementChild;
     point.hidden = sample.temp == null;
     if (!point.hidden) point.style.top = height(sample.temp) + '%';
+    const reachedEdge = (i === 0 && document.activeElement === prev) || (i === last && document.activeElement === next);
     prev.disabled = i === 0;
     next.disabled = i === last;
+    if (reachedEdge) slider.focus({preventScroll: true});
     slider.value = i;
     const description = [
       day.date, labels[i], label, '气温 ' + el.planTemp.textContent + (sample.temp == null ? '' : ui.unit),

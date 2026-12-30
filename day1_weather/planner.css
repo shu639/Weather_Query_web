@@ -17,6 +17,7 @@
 #planScene .lake-print { animation: none; }
 .plan-reading {
   position: relative; padding: 10px 16px;
+  min-height: 94px; display: flex; flex-direction: column; justify-content: center;
   background: linear-gradient(95deg, rgb(var(--veil)) 8%, rgb(var(--veil) / .9) 27%, transparent 68%);
   text-shadow: 0 0 6px rgb(var(--veil)), 0 0 3px rgb(var(--veil));
 }
@@ -67,7 +68,21 @@
 }
 #planRange::-webkit-slider-thumb { appearance: none; width: 24px; height: 80px; }
 #planRange::-moz-range-thumb { width: 24px; height: 80px; border: none; }
-#planTrack:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 5px; border-radius: 6px; }
+#planTrack:has(:focus-visible)::before {
+  content: ""; position: absolute; inset: -5px -22px 0;
+  border: 2px solid var(--focus); border-radius: 10px;
+}
+#planner { container-type: inline-size; }
+@container (min-width: 370px) {
+  .plan-reading { min-height: 118px; padding-left: 21px; }
+  #planTemp { font-size: 44px; }
+}
+@container (max-width: 365px) {
+  .plan-legend.extended { display: grid; justify-content: start; }
+}
+@container (max-width: 290px) {
+  .plan-legend { display: grid; justify-content: start; }
+}
 .plan-controls { display: flex; align-items: center; margin: 6px 8px 0; color: var(--accent); }
 .plan-controls button { padding-inline: 10px; display: grid; place-items: center; min-width: 42px; }
 #planPrev svg { transform: rotate(180deg); }
