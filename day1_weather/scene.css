@@ -1,0 +1,102 @@
+.lake-print {
+  width: 100%;
+  height: 100%;
+  container: lake / size;
+  overflow: hidden;
+  pointer-events: none;
+  --sky: #8ed4f5;
+  --horizon: #ffefd0;
+  --clouds: #fffdf2;
+  --far: #a1cdda;
+  --peak: #89b4cf;
+  --shadow: #6799b8;
+  --snow: #fff8e5;
+  --mid: #6ca9b9;
+  --ridge: #4d8fa0;
+  --forest: #276d7b;
+  --shallows: #96e1dd;
+  --depth: #329ead;
+  --haze: #e4fafa;
+  --shine: #fff3b5;
+  --pines: #135467;
+  --moss: #8bb96c;
+  --rock: #509199;
+  --ink: #0d384c;
+  --walls: #fff8e2;
+  --sail: #fff8dc;
+  --window: #145069;
+  --roof: #eb6547;
+}
+.lake-print > svg { display: block; width: 100%; height: 100%; stroke: none; }
+.lake-print[data-muted="true"] {
+  --sky: #9cb6cb;
+  --horizon: #edf4f0;
+  --clouds: #e1edf1;
+  --peak: #86a4bf;
+  --far: #b5ccd6;
+  --shadow: #6d8ea9;
+  --mid: #789fb1;
+  --ridge: #547f93;
+  --forest: #3d687b;
+  --shallows: #9ecbd4;
+  --depth: #598faa;
+  --moss: #79a48c;
+  --snow: #e4edf3;
+}
+.lake-print[data-sky="storm"] { --sky: #536789; --clouds: #8399b2; }
+.lake-print[data-sky="unknown"] { --sky: #b4dceb; --horizon: #fff8e2; }
+.lake-print[data-sky="snow"] { --moss: #effaff; --rock: #91b6c8; }
+.lake-print[data-night="true"] {
+  --sky: #122443;
+  --horizon: #716da0;
+  --clouds: #405887;
+  --far: #58669b;
+  --peak: #475e96;
+  --shadow: #354a80;
+  --snow: #97b5dc;
+  --mid: #324781;
+  --ridge: #253e6e;
+  --forest: #183058;
+  --shallows: #4f80a6;
+  --depth: #193959;
+  --haze: #88b5d4;
+  --shine: #cfebff;
+  --pines: #0f2648;
+  --moss: #345882;
+  --rock: #365b7c;
+  --ink: #0a1932;
+  --walls: #abb9d9;
+  --sail: #b5cbe6;
+  --window: #ffcf75;
+  --roof: #bd5e5f;
+}
+.lake-print pattern { stroke: white; stroke-width: 1.4; stroke-linecap: round; }
+.lake-print .precip { opacity: .55; }
+.lake-print[data-sky="drizzle"] .precip { opacity: .28; }
+@container lake (aspect-ratio < 2/1) {
+  .lake-print .east-cloud { display: none; }
+  .lake-print .gulls { translate: 84px -32px; }
+  .lake-print .orb, .lake-print .light-trail { translate: 81px 0; }
+  .lake-print .boat { translate: 45px 0; }
+  .lake-print .peak { translate: -92px 0; }
+}
+@container lake (aspect-ratio < 3/2) {
+  .lake-print .orb, .lake-print .light-trail { translate: 155px 0; }
+  .lake-print .boat { translate: 120px 0; }
+  .lake-print .cape { translate: 34px 0; }
+  .lake-print .peak { translate: -56px 0; }
+  .lake-print .gulls { translate: 170px -36px; }
+  .lake-print .bolt { translate: 94px 0; }
+}
+@container lake (aspect-ratio < 11/10) {
+  .lake-print .orb, .lake-print .light-trail { translate: 190px 0; }
+  .lake-print .boat { translate: 148px 0; }
+  .lake-print .gulls { translate: 190px -36px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lake-print .wisp { animation: lake-wisp 2.5s ease-in-out 2 alternate; }
+  .lake-print .precip { animation: lake-fall 1.6s linear 3; }
+  .lake-print[data-sky="snow"] .precip { animation-duration: 5s; animation-iteration-count: 1; }
+}
+@keyframes lake-wisp { to { translate: 14px 0; } }
+@keyframes lake-fall { to { translate: 0 71px; } }
