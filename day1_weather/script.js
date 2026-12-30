@@ -1,322 +1,211 @@
-// ============================================================
-// 使用 Open-Meteo API — 完全免费，无需注册，无需 API Key
-// 数据来源：https://open-meteo.com/
-// ============================================================
+import { fetchWeather, searchPlaces } from './weather.js';
+import { byId, element, moveHours, region, render, updateArrows } from './view.js';
+import { paintScene } from './scene.js';
 
-// DOM
-const intro = document.getElementById('intro');
-const mainContent = document.getElementById('mainContent');
-const cityInput = document.getElementById('cityInput');
-const searchBtn = document.getElementById('searchBtn');
-const errorMsg = document.getElementById('errorMsg');
-const resultCard = document.getElementById('resultCard');
-const loadingOverlay = document.getElementById('loadingOverlay');
+const cities = [
+  ['北京', 39.9042, 116.4074, ''], ['上海', 31.2304, 121.4737, ''],
+  ['广州', 23.1291, 113.2644, '广东'], ['深圳', 22.5431, 114.0579, '广东'],
+  ['杭州', 30.2741, 120.1551, '浙江'], ['成都', 30.5728, 104.0668, '四川'],
+].map(([name, lat, lon, admin1]) => ({ name, lat, lon, admin1, admin2: '', country: '中国' }));
 
-let chart = null;
-let introDone = false;
+const input = byId('cityInput');
+const cache = new Map();
+const ui = { unit: 'C', history: false, stale: false, hour: -1, rain: false };
+const key = place => place.lat + ',' + place.lon;
+let displayed;
+let pending;
 
-// ---- 入场动画 ----
-(function initIntro() {
-  const chars = document.querySelectorAll('.char');
-
-  // 逐字错开动画
-  chars.forEach((el, i) => {
-    el.style.animationDelay = `${0.6 + i * 0.1}s`;
-  });
-
-  // 粒子背景
-  initParticles();
-
-  // 点击跳过
-  intro.addEventListener('click', dismissIntro);
-
-  // 自动结束
-  const autoDelay = 600 + chars.length * 100 + 1200; // 最后一行播完 + 留白
-  setTimeout(dismissIntro, autoDelay);
-})();
-
-function dismissIntro() {
-  if (introDone) return;
-  introDone = true;
-
-  intro.classList.add('dismiss');
-  mainContent.classList.add('visible');
-
-  // 移除 DOM，释放资源
-  setTimeout(() => {
-    if (intro.parentNode) intro.remove();
-  }, 800);
+function notify(message = '', action) {
+  byId('message').textContent = message;
+  byId('announce').textContent = message;
+  byId('feedback').hidden = !message;
+  byId('cancel').hidden = !pending;
+  byId('skeleton').hidden = !pending || !!displayed;
+  byId('feedback').classList.toggle('loading', !!pending);
+  byId('retry').hidden = !action;
+  byId('retry').onclick = action ?? null;
 }
 
-function initParticles() {
-  const canvas = document.getElementById('particleCanvas');
-  const ctx = canvas.getContext('2d');
-  let w, h;
-  const particles = [];
-
-  function resize() {
-    w = canvas.width = window.innerWidth;
-    h = canvas.height = window.innerHeight;
-  }
-  resize();
-  window.addEventListener('resize', resize);
-
-  // 生成粒子
-  for (let i = 0; i < 40; i++) {
-    particles.push({
-      x: Math.random() * w,
-      y: Math.random() * h,
-      r: Math.random() * 1.4 + 0.3,
-      vx: (Math.random() - 0.5) * 0.3,
-      vy: (Math.random() - 0.5) * 0.3,
-      alpha: Math.random() * 0.5 + 0.1,
-    });
-  }
-
-  function animate() {
-    if (introDone) return;
-    ctx.clearRect(0, 0, w, h);
-
-    for (const p of particles) {
-      p.x += p.vx;
-      p.y += p.vy;
-
-      // 边界反弹
-      if (p.x < 0 || p.x > w) p.vx *= -1;
-      if (p.y < 0 || p.y > h) p.vy *= -1;
-
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(180,180,220,${p.alpha})`;
-      ctx.fill();
-    }
-
-    requestAnimationFrame(animate);
-  }
-
-  animate();
+function stop() {
+  pending?.abort();
+  pending = null;
+  byId('choices').hidden = true;
+  notify();
 }
 
-// ---- 初始化 ----
-searchBtn.addEventListener('click', handleSearch);
-cityInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') handleSearch();
-});
+// Abort network work and guard both success and failure against a newer request.
+async function run(message, load, done, retry) {
+  stop();
+  const controller = new AbortController();
+  pending = controller;
+  const timer = setTimeout(() => controller.abort(), 10000);
+  notify(message);
+  let data;
+  try {
+    data = await load(controller.signal);
+  } catch (error) {
+    if (pending !== controller) return;
+    pending = null;
+    const reason = controller.signal.aborted ? '请求超时，请检查网络后重试。' : error.message;
+    const old = displayed ? ' 仍显示' + displayed.place.name + '上次查询的结果。' : '';
+    notify(reason + old, retry);
+    return;
+  } finally {
+    clearTimeout(timer);
+  }
+  if (pending !== controller) return;
+  pending = null;
+  notify();
+  done(data);
+}
 
-// ---- 主流程 ----
-async function handleSearch() {
-  const city = cityInput.value.trim();
-  if (!city) {
-    showError('请输入城市名称');
+function expired(report) {
+  const age = Date.now() - report.validAt;
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: report.timezone });
+  return age > 3600000 || age < -900000 || date.format(Date.now()) !== date.format(report.validAt);
+}
+
+function display(place, report, cached) {
+  displayed = {place, report, cached};
+  ui.stale = expired(report);
+  ui.hour = -1;
+  byId('hourly').scrollTo({left: 0, behavior: 'instant'});
+  render(displayed, ui, previewHour);
+  for (const button of byId('quick').children) {
+    button.setAttribute('aria-pressed', button.dataset.key === key(place));
+  }
+  byId('announce').textContent = place.name + '天气已显示，' + byId('date').textContent;
+}
+
+function previewHour(index) {
+  const lastHour = ui.hour;
+  ui.hour = index === ui.hour ? -1 : index;
+  render(displayed, ui, previewHour, true, true);
+  const buttons = byId('hourly').querySelectorAll('button');
+  buttons[index === -1 ? lastHour : index]?.focus({ preventScroll: true });
+}
+
+byId('returnNow').onclick = byId('clearHour').onclick = () => previewHour(-1);
+byId('rainChart').onclick = () => {
+  ui.rain = !ui.rain;
+  render(displayed, ui, previewHour, false);
+};
+byId('hourly').onkeydown = event => {
+  if (!event.target.matches('button')) return;
+  const buttons = [...byId('hourly').querySelectorAll('button')];
+  const i = buttons.indexOf(event.target);
+  const target = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: buttons.length - 1 }[event.key];
+  if (target == null) return;
+  event.preventDefault();
+  buttons[target]?.focus();
+};
+
+function select(place, refresh = false) {
+  stop();
+  if (!refresh) input.value = '';
+  const id = key(place);
+  const hit = cache.get(id);
+  if (!refresh && hit && Date.now() - hit.saved < 600000 && !expired(hit.report)) {
+    display(place, hit.report, true);
     return;
   }
+  const old = displayed ? ' 仍显示' + displayed.place.name + '上次查询的结果。' : '';
+  run('正在查询' + place.name + '天气…' + old, signal => fetchWeather(place, signal), report => {
+    cache.set(id, { report, saved: Date.now() });
+    if (cache.size > 10) cache.delete(cache.keys().next().value);
+    display(place, report, false);
+  }, () => select(place, true));
+}
 
-  errorMsg.textContent = '';
-  showLoading(true);
+function choices(places) {
+  if (!places.length) {
+    notify('未找到匹配的地点，请检查拼写，或试试城市的英文名。');
+    input.focus();
+    return;
+  }
+  if (places.length === 1) return select(places[0]);
 
-  try {
-    // 1. 地理编码：城市名 → 经纬度
-    const geo = await geocode(city);
+  const matches = byId('matches');
+  matches.replaceChildren();
+  for (const place of places) {
+    const button = element('button');
+    const coords = [place.lat, place.lon].map(n => n.toFixed(3) + '°').join(', ');
+    button.append(element('strong', place.name), element('span', region(place)), element('small', coords));
+    button.onclick = () => {
+      input.focus({preventScroll: true});
+      select(place);
+    };
+    matches.append(button);
+  }
+  byId('choices').hidden = false;
+  byId('announce').textContent = '找到 ' + places.length + ' 个地点，请选择。';
+  matches.firstElementChild.focus({preventScroll: true});
+}
 
-    // 2. 获取过去 7 天历史温度 + 当前天气（一次请求完成）
-    const weather = await fetchWeather(geo.lat, geo.lon);
+function search() {
+  const query = input.value.trim();
+  run('正在查找城市…', signal => searchPlaces(query, signal), choices, search);
+}
 
-    // 3. 渲染
-    renderResult(geo, weather);
-  } catch (err) {
-    showError(err.message);
-  } finally {
-    showLoading(false);
+byId('search').onsubmit = event => {
+  event.preventDefault();
+  search();
+};
+input.oninput = () => {
+  if (pending || !byId('choices').hidden || !byId('feedback').hidden) stop();
+};
+byId('close').onclick = byId('cancel').onclick = () => {
+  stop();
+  input.focus();
+};
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && (pending || !byId('choices').hidden)) {
+    event.preventDefault();
+    byId('close').click();
+  } else if (event.key === 'Escape' && ui.hour !== -1 && event.target !== input) {
+    previewHour(-1);
+  }
+});
+byId('matches').onkeydown = event => {
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    const next = event.key === 'ArrowDown' ? 'nextElementSibling' : 'previousElementSibling';
+    event.target[next]?.focus();
+  }
+};
+
+for (const place of cities) {
+  const button = element('button', place.name);
+  button.dataset.key = key(place);
+  button.onclick = () => select(place);
+  byId('quick').append(button);
+}
+byId('update').onclick = () => select(displayed.place, true);
+byId('back').onclick = () => moveHours(-1);
+byId('forward').onclick = () => moveHours(1);
+byId('hourly').onscroll = updateArrows;
+window.addEventListener('resize', updateArrows);
+
+function toggle(buttons, update) {
+  for (const button of buttons) {
+    button.onclick = () => {
+      for (const option of buttons) option.setAttribute('aria-pressed', button === option);
+      update(button);
+      if (displayed) render(displayed, ui, previewHour, false);
+    };
   }
 }
+toggle(document.querySelectorAll('.units button'), button => { ui.unit = button.dataset.unit; });
+toggle([byId('future'), byId('history')], button => { ui.history = button.id === 'history'; });
 
-// ---- API 调用 ----
-async function geocode(city) {
-  const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=zh`;
-  const res = await fetch(url);
-
-  if (!res.ok) throw new Error('城市搜索请求失败');
-
-  const data = await res.json();
-  if (!data.results?.length) {
-    throw new Error(`未找到城市 "${city}"，请检查拼写`);
+function checkAge() {
+  if (displayed && ui.stale !== expired(displayed.report)) {
+    ui.stale = expired(displayed.report);
+    render(displayed, ui, previewHour, false);
   }
-
-  const r = data.results[0];
-  return {
-    name: r.name || r.admin2 || city,
-    country: r.country || '',
-    lat: r.latitude,
-    lon: r.longitude,
-  };
 }
+document.addEventListener('visibilitychange', checkAge);
+setInterval(checkAge, 60000);
 
-async function fetchWeather(lat, lon) {
-  // 获取过去 7 天每日最高/最低/平均温 + 当前天气
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean&current_weather=true&past_days=7&forecast_days=0&timezone=auto`;
-  const res = await fetch(url);
-
-  if (!res.ok) throw new Error('获取天气数据失败');
-
-  const data = await res.json();
-
-  const { daily, current_weather: cw } = data;
-
-  const labels = daily.time.map((t) => {
-    const d = new Date(t + 'T00:00:00');
-    return `${d.getMonth() + 1}/${d.getDate()}`;
-  });
-
-  return {
-    labels,
-    highTemps: daily.temperature_2m_max,
-    lowTemps: daily.temperature_2m_min,
-    avgTemps: daily.temperature_2m_mean,
-    currentTemp: Math.round(cw.temperature),
-    currentDesc: weatherCodeToText(cw.weathercode),
-    weatherCode: cw.weathercode,
-  };
-}
-
-function weatherCodeToText(code) {
-  const map = {
-    0: '晴', 1: '大部晴', 2: '多云', 3: '阴',
-    45: '雾', 48: '霜雾',
-    51: '小雨', 53: '中雨', 55: '大雨',
-    61: '小雨', 63: '中雨', 65: '大雨',
-    71: '小雪', 73: '中雪', 75: '大雪',
-    80: '阵雨', 81: '中阵雨', 82: '大阵雨',
-    85: '小阵雪', 86: '大阵雪',
-    95: '雷暴', 96: '雷暴+冰雹', 99: '强雷暴',
-  };
-  return map[code] || `天气代码 ${code}`;
-}
-
-// ---- 渲染 ----
-function renderResult(geo, weather) {
-  resultCard.classList.remove('hidden');
-
-  // 城市名
-  const cityDisplay = geo.country ? `${geo.name}, ${geo.country}` : geo.name;
-  document.getElementById('cityName').textContent = cityDisplay;
-
-  document.getElementById('currentDate').textContent = new Date().toLocaleDateString('zh-CN', {
-    year: 'numeric', month: 'long', day: 'numeric', weekday: 'long',
-  });
-
-  // 当前温度
-  document.getElementById('currentTemp').textContent = weather.currentTemp;
-  document.getElementById('weatherDesc').textContent = weather.currentDesc;
-  document.getElementById('weatherIcon').src = getWeatherIcon(weather.weatherCode);
-
-  // 图表
-  drawChart(weather);
-}
-
-function getWeatherIcon(code) {
-  // 简单映射到 emoji 风格的 SVG icon
-  const sunny = 'https://unpkg.com/@basemachina/weather-icons@1.0.0/icons/sun.svg';
-  if (code <= 1) return 'https://cdn.jsdelivr.net/gh/twitter/twemoji@latest/assets/svg/2600.svg';
-  if (code === 2) return 'https://cdn.jsdelivr.net/gh/twitter/twemoji@latest/assets/svg/26c5.svg';
-  if (code === 3) return 'https://cdn.jsdelivr.net/gh/twitter/twemoji@latest/assets/svg/2601.svg';
-  if (code >= 45 && code <= 48) return 'https://cdn.jsdelivr.net/gh/twitter/twemoji@latest/assets/svg/1f32b.svg';
-  if ((code >= 51 && code <= 65) || (code >= 80 && code <= 82)) return 'https://cdn.jsdelivr.net/gh/twitter/twemoji@latest/assets/svg/1f327.svg';
-  if (code >= 71 && code <= 86) return 'https://cdn.jsdelivr.net/gh/twitter/twemoji@latest/assets/svg/1f328.svg';
-  if (code >= 95) return 'https://cdn.jsdelivr.net/gh/twitter/twemoji@latest/assets/svg/26c8.svg';
-  return 'https://cdn.jsdelivr.net/gh/twitter/twemoji@latest/assets/svg/2600.svg';
-}
-
-function drawChart(weather) {
-  const ctx = document.getElementById('tempChart').getContext('2d');
-
-  if (chart) chart.destroy();
-
-  const createGradient = (r, g, b, alpha1, alpha2) => {
-    const grad = ctx.createLinearGradient(0, 0, 0, 320);
-    grad.addColorStop(0, `rgba(${r},${g},${b},${alpha1})`);
-    grad.addColorStop(1, `rgba(${r},${g},${b},${alpha2})`);
-    return grad;
-  };
-
-  chart = new Chart(ctx, {
-    type: 'line',
-    data: {
-      labels: weather.labels,
-      datasets: [
-        {
-          label: '最高温',
-          data: weather.highTemps,
-          borderColor: '#ff6b7b',
-          backgroundColor: createGradient(255, 107, 123, 0.15, 0.01),
-          fill: true,
-          tension: 0.3,
-          pointRadius: 5,
-          pointBackgroundColor: '#ff6b7b',
-        },
-        {
-          label: '平均温',
-          data: weather.avgTemps,
-          borderColor: '#7b8cff',
-          backgroundColor: createGradient(123, 140, 255, 0.3, 0.02),
-          fill: true,
-          tension: 0.3,
-          pointRadius: 5,
-          pointBackgroundColor: '#7b8cff',
-        },
-        {
-          label: '最低温',
-          data: weather.lowTemps,
-          borderColor: '#56ccf2',
-          backgroundColor: createGradient(86, 204, 242, 0.15, 0.01),
-          fill: true,
-          tension: 0.3,
-          pointRadius: 5,
-          pointBackgroundColor: '#56ccf2',
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: {
-          position: 'bottom',
-          labels: {
-            color: '#a0a0b8',
-            usePointStyle: true,
-            padding: 24,
-            font: { size: 13 },
-          },
-        },
-        tooltip: {
-          callbacks: {
-            label: (ctx) => ` ${ctx.dataset.label}: ${ctx.parsed.y}°C`,
-          },
-        },
-      },
-      scales: {
-        x: {
-          ticks: { color: '#a0a0b8' },
-          grid: { color: 'rgba(255, 255, 255, 0.06)' },
-        },
-        y: {
-          ticks: {
-            color: '#a0a0b8',
-            callback: (v) => `${v}°`,
-          },
-          grid: { color: 'rgba(255, 255, 255, 0.06)' },
-        },
-      },
-    },
-  });
-}
-
-// ---- 辅助 ----
-function showLoading(show) {
-  loadingOverlay.classList.toggle('hidden', !show);
-}
-
-function showError(msg) {
-  errorMsg.textContent = msg;
-  resultCard.classList.add('hidden');
-}
+paintScene(byId('scene'), 'unknown', null);
+select(cities[0]);
