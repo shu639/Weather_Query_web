@@ -228,14 +228,9 @@ form button, #retry { padding: 0 23px; color: white; background: #006c70; }
   position: absolute; top: 0; height: 100%; border-radius: inherit; min-width: 4px;
   background: linear-gradient(90deg, #4fb7cb, #f5cb64 70%, #fa9452);
 }
-.details { align-content: center; padding: 24px 12px; }
-dl { display: grid; grid-template-columns: repeat(4, 1fr); }
-dl div { text-align: center; }
-dl div + div { border-left: 1px solid var(--line); }
 dt { justify-content: center; color: var(--subtle); font-size: 14px; gap: 6px; }
 dt svg { width: 19px; height: 19px; }
 dl div:nth-child(2) svg { color: var(--rain); }
-dl div:nth-child(n+3) svg { color: #df842d; }
 dd { font-size: 21px; font-weight: 600; margin-top: 7px; }
 footer { color: var(--subtle); font-size: 13px; padding: 25px 0 30px; flex-wrap: wrap; }
 @media (hover:hover) {
@@ -254,7 +249,6 @@ footer { color: var(--subtle); font-size: 13px; padding: 25px 0 30px; flex-wrap:
   body { width: calc(100% - 44px); }
   #report { grid-template-columns: minmax(0, 1.2fr) minmax(374px, 1fr); gap: 14px; }
   .panel { padding: 17px; }
-  .details { padding-inline: 7px; }
   #daily li > button { gap: 2px; }
   .hero-copy { min-height: 292px; }
   dd { font-size: 18px; }
@@ -311,7 +305,6 @@ footer { color: var(--subtle); font-size: 13px; padding: 25px 0 30px; flex-wrap:
   .graph li { width: clamp(63px, calc((100vw - 62px) / 5), 76px); }
   .graph time { font-size: 13px; }
   .note { font-size: 12px; }
-  .details { padding: 18px 5px; }
   dt { font-size: 12px; gap: 4px; }
   dt svg { width: 16px; height: 16px; }
   dd { font-size: 16px; }
@@ -332,7 +325,6 @@ footer { color: var(--subtle); font-size: 13px; padding: 25px 0 30px; flex-wrap:
   .temperatures { font-size: 13px; gap: 5px; }
   #feels { padding-right: 5px; }
   .hero-copy { padding-inline: 13px; max-width: 89%; }
-  .details { padding-inline: 0; }
   dd { font-size: 14px; }
   #daily li > button { gap: 1px; }
   #daily time { gap: 3px; }
