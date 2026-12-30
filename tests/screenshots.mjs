@@ -1,0 +1,44 @@
+// Run against the same entry as the browser tests. The badge is confined to captures.
+import { chromium } from '@playwright/test';
+import { mockWeather } from './fixtures.js';
+import { mkdir } from 'node:fs/promises';
+
+const folder = new URL('../docs/screens/', import.meta.url);
+await mkdir(folder, {recursive: true});
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
+try {
+  for (const width of [390, 1440]) {
+    const phone = width === 390;
+    const page = await browser.newPage({
+      viewport: { width, height: phone ? 844 : 1024 }, isMobile: phone, hasTouch: phone,
+      locale: 'zh-CN', timezoneId: 'America/Los_Angeles', reducedMotion: 'reduce',
+    });
+    await mockWeather(page);
+    await page.goto(process.env.WEATHER_URL || 'http://127.0.0.1:3957/');
+    await page.locator('#report').waitFor();
+    await page.evaluate(() => {
+      const badge = document.createElement('div');
+      badge.textContent = '测试数据 · 非实时';
+      badge.setAttribute('style', 'background:#fff2c9;color:#644509;text-align:center;font:13px/26px sans-serif;letter-spacing:1px');
+      document.body.prepend(badge);
+    });
+    async function capture(state) {
+      await page.evaluate(() => Promise.all([...document.images].map(img => img.decode())));
+      await page.screenshot({ path: new URL(state + '-' + width + '.png', folder).pathname, fullPage: true });
+    }
+    await capture('day');
+    const hours = page.locator('#hourly button');
+    await page.locator('#rainChart').click();
+    await hours.nth(7).click();
+    await page.mouse.move(0, 0);
+    await capture('night');
+    await page.locator('#returnNow').click();
+    await hours.nth(4).click();
+    await page.locator('#history').click();
+    await page.mouse.move(0, 0);
+    await capture('rain-history');
+    await page.close();
+  }
+} finally {
+  await browser.close();
+}
