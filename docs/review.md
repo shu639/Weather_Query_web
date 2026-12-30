@@ -101,3 +101,13 @@ Playwright 通过真实按钮完成两地“朝阳”的收藏和重载、按坐
 - 在固定时钟和合成响应中从首页搜索朝阳，选择辽宁省后展开明天，390 宽用触屏事件从 12 时拖到 21 时，1440 宽用键盘到达同一时刻。加载默认城市和切换地点各一次天气请求，地名查询一次，之后切时不再请求。收起恢复日期按钮焦点。另测 320 宽度、减动效、axe、单位切换、空值和零值、过期重绘、整日缺失及末日。
 - 纽约 2026-11-01 的 1793509200 和 1793512800 两个时间戳在当地都是 01:00，测试赋予不同温度及降水概率，分别验证 00:00 GMT-4 至 01:00 GMT-4 和 01:00 GMT-4 至 01:00 GMT-5。加德满都 1793470500 为当地 11 月 1 日 00:00，降水区间从前日 23:00 开始。另测春季跳时与查塔姆群岛的 45 分钟偏移。
 - [13 秒触屏录像](demos/day-planner.mp4)从 390×844 Chromium 实际采帧，统一调整为 13 秒，无声。黄色数据提示与触摸圈只在录制脚本中出现。截图与录像均采用合成数据。首次检查发现模拟小时峰值高于模拟日高，已经修正后续六天的测试样本并重新录制。生产页面始终直接读取 API 字段。
+
+## #17 指定启动城市
+
+在 390 触屏和 1440 桌面分别切到上海、收藏、重载。原来请求顺序是北京、上海、北京。主动设上海为默认后，两种宽度都变为北京、上海、上海。重载只查上海一次。设置时不打断原天气，不发网络请求。未指定时仍查北京。首次查询限流时展示所选地点，重试仍针对该地点。
+
+原 weather.saved.v1 数组保留。旧六字段记录继续有效，只有主动选择的那条增加 startup 布尔标记。设新默认和移除旧标记一次写入，取消收藏的默认城市不会留下第二份坐标。多个标记、伪布尔值和无效地点不触发默认跳转。写入失败不显示保存成功，无存储能力时仍能手动查询。其他标签页仅同步收藏与默认标记。按同源 [storage 事件](https://developer.mozilla.org/en-US/docs/Web/API/Window/storage_event)重读当前存储，操作前也重读，浏览器[不保证多标签页并发加锁](https://html.spec.whatwg.org/multipage/webstorage.html#introduction-15)。
+
+参考 [Rain 7b2ce68，MIT](https://github.com/darkmoonight/Rain/blob/7b2ce68c623d6e247d793eba56709af8f70a8d11/LICENSE) 的[移除与切换主城市](https://github.com/darkmoonight/Rain/blob/7b2ce68c623d6e247d793eba56709af8f70a8d11/lib/features/cities/application/cities_notifier.dart#L367-L410)及[切主城市测试](https://github.com/darkmoonight/Rain/blob/7b2ce68c623d6e247d793eba56709af8f70a8d11/test/features/cities/application/cities_notifier_test.dart#L277-L326)。本页新收藏放在首位，默认城市由独立操作指定，不随排序更改。另参考 [VueUse b8fdcac，MIT](https://github.com/vueuse/vueuse/blob/b8fdcabc74090631b4286038184dac128146ddb8/LICENSE) 的[事件过滤](https://github.com/vueuse/vueuse/blob/b8fdcabc74090631b4286038184dac128146ddb8/packages/core/useStorage/index.ts#L289-L300)和[异常存储测试](https://github.com/vueuse/vueuse/blob/b8fdcabc74090631b4286038184dac128146ddb8/packages/core/useStorage/index.test.ts#L422-L445)。独立实现，未引入运行库。
+
+tests/startup.spec.js 通过真实 UI 验证两地同名、精确坐标、重载请求计数、移除和取消默认、旧版数据、存储禁用或写满、429 重试和多标签页。另查 390 触屏与 320 宽度溢出、键盘焦点、减少动效和 axe 自动规则。使用固定时钟和合成天气。
