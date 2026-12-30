@@ -323,7 +323,9 @@ test('inspect an evening shower, return to current conditions, and expand daily 
   await expect(page.locator('#preview')).toBeVisible();
   await expect(page.locator('#hourReading')).toContainText('18:00');
   await expect(page.locator('#previewRain')).toContainText('65%');
-  await expect(page.locator('#feels')).toBeHidden();
+  await expect(page.locator('#feels')).toHaveText('体感 23°');
+  await expect(page.locator('#high')).toBeHidden();
+  await expect(page.locator('#low')).toBeHidden();
   await expect(page.locator('#degree')).toHaveText('25°');
   await expect(page.locator('#icon')).toHaveAttribute('src', /rain\.svg$/);
   await page.locator('#rainChart').click();

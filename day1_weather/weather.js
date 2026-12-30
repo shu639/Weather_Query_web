@@ -110,6 +110,17 @@ function rows(series, units) {
   return result;
 }
 
+// These are instantaneous measurements. Only probability refers to an interval.
+function conditionsAt(read) {
+  const wind = read('wind_speed_10m', 'km/h');
+  return {
+    temp: read('temperature_2m', '°C'), code: read('weather_code'),
+    feels: read('apparent_temperature', '°C'), isDay: daylight(read('is_day')),
+    humidity: percent(read('relative_humidity_2m', '%')),
+    wind: wind < 0 ? null : wind,
+  };
+}
+
 function normalize(data) {
   const { current: c, current_units: units, timezone, utc_offset_seconds: offset } = data;
   if (!timestamp(c?.time) || units?.time !== 'unixtime'
@@ -122,11 +133,8 @@ function normalize(data) {
 
   const local = localClock(timezone);
   const current = {
-    time: local(c.time), temp: finite(c.temperature_2m), code: finite(c.weather_code),
-    feels: units.apparent_temperature === '°C' ? finite(c.apparent_temperature) : null,
-    isDay: daylight(c.is_day),
-    humidity: units.relative_humidity_2m === '%' ? percent(c.relative_humidity_2m) : null,
-    wind: units.wind_speed_10m === 'km/h' && c.wind_speed_10m >= 0 ? finite(c.wind_speed_10m) : null,
+    time: local(c.time),
+    ...conditionsAt((key, unit) => unit && units[key] !== unit ? null : finite(c[key])),
   };
 
   const hourly = [...rows(data.hourly, data.hourly_units)]
@@ -134,8 +142,8 @@ function normalize(data) {
     .sort(([a], [b]) => a - b)
     .slice(0, 24)
     .map(([t, read]) => ({
-      validAt: t * 1000, time: local(t), temp: read('temperature_2m', '°C'), code: read('weather_code'),
-      isDay: daylight(read('is_day')), probability: percent(read('precipitation_probability', '%')),
+      validAt: t * 1000, time: local(t), ...conditionsAt(read),
+      probability: percent(read('precipitation_probability', '%')),
     }));
 
   const daily = rows(data.daily, data.daily_units);
@@ -172,7 +180,7 @@ export async function fetchWeather({ lat, lon }, signal) {
     // Independent hourly window: allow for the current hour and fractional UTC offsets.
     forecast_hours: 26,
     current: 'temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,wind_speed_10m',
-    hourly: 'temperature_2m,weather_code,is_day,precipitation_probability',
+    hourly: 'temperature_2m,weather_code,is_day,precipitation_probability,apparent_temperature,relative_humidity_2m,wind_speed_10m',
     daily: 'temperature_2m_min,temperature_2m_max,temperature_2m_mean,weather_code,precipitation_probability_max,sunrise,sunset',
   }, signal));
 }

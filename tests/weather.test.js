@@ -20,9 +20,14 @@ function fixture() {
       time: midnight + 900, temperature_2m: 0, apparent_temperature: -1.4,
       is_day: 0, weather_code: 0, wind_speed_10m: 0, relative_humidity_2m: 72,
     },
-    hourly_units: { time: 'unixtime', temperature_2m: '°C', precipitation_probability: '%' },
+    hourly_units: {
+      time: 'unixtime', temperature_2m: '°C', precipitation_probability: '%',
+      apparent_temperature: '°C', relative_humidity_2m: '%', wind_speed_10m: 'km/h',
+    },
     hourly: {
       time: [-1, 0, 1, 2, 24, 25].map(h => midnight + h * 3600),
+      apparent_temperature: [-1, 1, -2.5, 0, null, 4],
+      relative_humidity_2m: [78, 64, 0, 100, 101, 66], wind_speed_10m: [4, 7, 15, 0, -1, 9],
       temperature_2m: [-1, 0, 0.3, -0.5, 2, 3], precipitation_probability: [0, 5, 0, 100, null, 5],
       is_day: [0, 0, 0, 0, 0, 0], weather_code: [0, 1, 2, 3, 61, 80],
     },
@@ -110,6 +115,17 @@ test('one forecast request, local day boundaries and unrounded temperature value
     sunrise: '2026-01-01T07:00', sunset: '2026-01-01T17:00',
   });
   assert.equal(future[6].date, '2026-01-07');
+});
+
+test('hourly apparent temperature, wind and humidity reject incompatible units and invalid samples', async t => {
+  const data = fixture();
+  respond(t, data);
+  const details = async () => (await fetchWeather(place)).hourly.map(h => [h.feels, h.humidity, h.wind]);
+  assert.deepEqual(await details(), [[-2.5, 0, 15], [0, 100, 0], [null, null, null]]);
+  data.hourly_units.apparent_temperature = '°F';
+  data.hourly.relative_humidity_2m.splice(1, 1);
+  data.hourly_units.wind_speed_10m = 'mph';
+  assert.deepEqual(await details(), Array(3).fill([null, null, null]));
 });
 
 test('repeated and missing timestamps never shift an adjacent measurement', async t => {

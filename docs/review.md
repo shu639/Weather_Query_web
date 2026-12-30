@@ -50,3 +50,15 @@ Playwright 通过真实按钮完成两地“朝阳”的收藏和重载、按坐
 交互参考 [WAI-ARIA 折叠面板](https://www.w3.org/WAI/ARIA/apg/patterns/accordion/) 和 Radix UI Primitives [c86dc05，MIT](https://github.com/radix-ui/primitives/blob/c86dc05ec93f24ef1a1475d551124abd7335365a/LICENSE) 的[单项状态](https://github.com/radix-ui/primitives/blob/c86dc05ec93f24ef1a1475d551124abd7335365a/packages/react/accordion/src/accordion.tsx#L100-L155)、[键盘导航](https://github.com/radix-ui/primitives/blob/c86dc05ec93f24ef1a1475d551124abd7335365a/packages/react/accordion/src/accordion.tsx#L267-L338)及[键盘和 axe 测试](https://github.com/radix-ui/primitives/blob/c86dc05ec93f24ef1a1475d551124abd7335365a/packages/react/accordion/src/accordion.test.tsx#L34-L140)。使用原生按钮独立实现，未引入 React 或上游代码。
 
 新增 3 项 Node 测试和 4 项 Playwright 场景，覆盖零下、缺值和倒置范围，触屏和键盘展开、单位切换、请求计数、429 重试及跨午夜。以合成响应在 320、360、390 宽度检查展开区和页面溢出，390 宽度抽查减动效与 axe，1440 宽度检查键盘与焦点。
+
+## #8 选定出门时刻的天气
+
+用合成响应把当地 18 时的体感、风速、相对湿度分别设为 15°C、31 km/h 和 96%，次日日出改为 04:52。改动前在 390 和 1440 宽度下选中该时刻会隐藏体感，详情仍显示当前的 12 km/h、62% 及当日 04:46。现在主读数与风湿来自同一时刻，日出日落按选中日期查找。切换到次日或返回现在时联动。选中时刻的摘要放在时间轴下方，不把时间格向下推。错单位、负风速、湿度越界、缺项和错长数组分别处理，不回填当前值。日出日落缺一项时保留另一项。
+
+按 [Open-Meteo 官方字段](https://open-meteo.com/en/docs) 在原 26 小时窗口中加入 apparent_temperature、wind_speed_10m 和 relative_humidity_2m，三者都是该时刻的值。前一小时降水概率在旁边单独标记。当前、逐小时、逐日三组请求字段数合计从 17 增至 20，仍为一个 HTTP 请求。请按[官方用量说明](https://open-meteo.com/en/pricing)核实服务端计量，不能假设一次请求只扣一次额度。上游[计量实现](https://github.com/open-meteo/open-meteo/blob/cb8253f6b00bbf22edcbca460421ab85a434cae3/Sources/App/Controllers/ForecastapiController.swift#L304-L313)供对照。
+
+参考 Home Assistant Core [2025.12.0，Apache-2.0](https://github.com/home-assistant/core/blob/2025.12.0/LICENSE.md) 的[单时刻数据结构](https://github.com/home-assistant/core/blob/2025.12.0/homeassistant/components/openweathermap/coordinator.py#L184-L202)、[逐小时适配器](https://github.com/home-assistant/core/blob/2025.12.0/homeassistant/components/open_meteo/weather.py#L150-L186)与[天气实体预报测试](https://github.com/home-assistant/core/blob/2025.12.0/tests/components/open_meteo/test_weather.py#L18-L46)，沿用按时刻组织读数和分开校验单位的思路，自行实现，没有引入上游代码或第三方服务。
+
+在 390 和 1440 宽度使用未拦截的真实入口重新请求默认天气并搜索杭州，两个域名均返回 net::ERR_TUNNEL_CONNECTION_FAILED。保留手动查询和重试，未出现天气数值或未捕获异常。成功、空值、零值和跨日切换通过 tests/departure.spec.js 的合成响应验证。
+
+另用美国纽约 2026 年 11 月 1 日回拨样本验证两个 01:00 各自对应 15 与 24 km/h。首次测试错误地沿用了基准样本从午夜算起 4 小时 46 分的日出，却断言 06:46。页面按回拨后的时区正确显示 03:46。已给该用例明确输入 06:46（UTC−5）对应的绝对时刻，再检验时区转换。

@@ -80,8 +80,8 @@
           </div>
           <div class="temperatures" id="temps">
             <span id="feels"></span><span id="high"></span><span id="low"></span>
+            <span id="previewRain" hidden></span>
           </div>
-          <p id="previewRain" hidden></p>
           <div class="meta"><span id="asOf"></span><button id="update" aria-label="刷新天气" title="刷新天气"><svg aria-hidden="true"><use href="#refresh"/></svg></button></div>
         </div>
       </div>
@@ -102,9 +102,9 @@
           <span id="peakInterval"></span><strong id="peakValue"></strong>
           <svg aria-hidden="true"><use href="#arrow"/></svg>
         </button>
-        <div id="hourInfo" hidden><span id="hourReading" role="status"></span><button id="clearHour">返回现在</button></div>
         <div id="hourly" tabindex="0" role="region" aria-label="逐小时天气，可横向滚动"></div>
-        <p class="note"><svg aria-hidden="true"><use href="#drop"/></svg>降水概率对应标注时刻前 1 小时</p>
+        <div id="hourInfo" hidden><span id="hourReading" role="status" aria-atomic="true"></span><button id="clearHour">返回现在</button></div>
+        <p class="note" id="rainNote"><svg aria-hidden="true"><use href="#drop"/></svg>降水概率对应标注时刻前 1 小时</p>
       </section>
       <section class="panel days" aria-labelledby="dayTitle">
         <div class="row">
@@ -117,10 +117,10 @@
         <div id="daily"></div>
         <p class="note" id="dailyNote"></p>
       </section>
-      <section class="panel details" aria-label="当前天气详情">
+      <section class="panel details" id="details" aria-label="当前天气详情">
         <dl>
-          <div><dt><svg aria-hidden="true"><use href="#wind"/></svg>当前风速</dt><dd id="windSpeed"></dd></div>
-          <div><dt><svg aria-hidden="true"><use href="#drop"/></svg>当前湿度</dt><dd id="humidity"></dd></div>
+          <div><dt><svg aria-hidden="true"><use href="#wind"/></svg><span id="windTitle">当前风速</span></dt><dd id="windSpeed"></dd></div>
+          <div><dt><svg aria-hidden="true"><use href="#drop"/></svg><span id="humidityTitle">当前湿度</span></dt><dd id="humidity"></dd></div>
           <div><dt><svg aria-hidden="true"><use href="#horizon"/><path d="m9 5 3-3 3 3"/></svg>当日日出</dt><dd id="sunrise"></dd></div>
           <div><dt><svg aria-hidden="true"><use href="#horizon"/><path d="m9 5 3 3 3-3"/></svg>当日日落</dt><dd id="sunset"></dd></div>
         </dl>
