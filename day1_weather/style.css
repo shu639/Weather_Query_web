@@ -247,8 +247,8 @@ footer { color: var(--subtle); font-size: 13px; padding: 25px 0 30px; flex-wrap:
 @media (prefers-reduced-motion: no-preference) {
   body, .panel, form, button, .switch { transition: color .25s, background-color .25s, transform .2s, border-color .25s; }
   #hourly { scroll-behavior: smooth; }
-  @keyframes appear { from { opacity: 0; transform: translateY(5px); } }
-  #choices, #report, #matches, #daily ol { animation: appear .25s both; }
+  @keyframes appear { from { transform: translateY(5px); } }
+  #choices, #report, #daily ol { animation: appear .25s both; }
 }
 @media (max-width: 1040px) {
   body { width: calc(100% - 44px); }
@@ -281,7 +281,14 @@ footer { color: var(--subtle); font-size: 13px; padding: 25px 0 30px; flex-wrap:
   #choices { padding: 14px; }
   #feedback { padding: 8px 12px; }
   #hero { border-radius: 20px; }
-  #hero::after { background: linear-gradient(94deg, rgb(var(--mist) / .98), rgb(var(--mist) / .86) 36%, transparent 78%); }
+  #hero::after { background: linear-gradient(94deg, rgb(var(--mist) / .99), rgb(var(--mist) / .91) 41%, transparent 77%); }
+  .hero-copy { text-shadow: 0 0 5px rgb(var(--mist)), 0 0 2px rgb(var(--mist)); }
+  #hero:has(#now[hidden]) #date { max-width: 12em; }
+  .temperatures { width: fit-content; }
+  .meta { width: fit-content; opacity: 1; }
+  #asOf { overflow-wrap: anywhere; }
+  #update { flex-shrink: 0; }
+  form input { text-overflow: ellipsis; }
   .hero-copy { padding: 21px 18px 11px; max-width: 82%; min-height: 278px; }
   .place { gap: 4px; }
   .place h2 { font-size: 21px; }
@@ -301,7 +308,7 @@ footer { color: var(--subtle); font-size: 13px; padding: 25px 0 30px; flex-wrap:
   h2 svg { height: 19px; width: 19px; }
   .switch button { font-size: 14px; padding: 0 10px; }
   #hourly { margin-block: 9px; }
-  .graph li { width: 69px; }
+  .graph li { width: clamp(63px, calc((100vw - 62px) / 5), 76px); }
   .graph time { font-size: 13px; }
   .note { font-size: 12px; }
   .details { padding: 18px 5px; }
@@ -322,12 +329,14 @@ footer { color: var(--subtle); font-size: 13px; padding: 25px 0 30px; flex-wrap:
   body { width: calc(100% - 22px); }
   .panel { padding-inline: 10px; }
   .quick button { padding: 0 6px; }
+  .temperatures { font-size: 13px; gap: 5px; }
+  #feels { padding-right: 5px; }
   .hero-copy { padding-inline: 13px; max-width: 89%; }
   .details { padding-inline: 0; }
   dd { font-size: 14px; }
   #daily li > button { gap: 1px; }
   #daily time { gap: 3px; }
-  .graph li { width: 62px; }
+  .graph li { width: calc((100vw - 44px) / 4); }
 }
 #preview, #hourInfo { display: flex; gap: 8px; align-items: center; font-size: 14px; }
 #preview { margin-top: 4px; }

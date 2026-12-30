@@ -213,7 +213,7 @@ export function render({place, report, cached}, ui, onHour, repaint = true, prev
   byId('date').textContent = date + '  ' + weekday(date) + ' · 当地 ' + time;
   byId('degree').textContent = temp(reading.temp);
   byId('degree').setAttribute('role', 'img');
-  byId('degree').setAttribute('aria-label', '气温 ' + temp(reading.temp) + unit);
+  byId('degree').setAttribute('aria-label', reading.temp == null ? '气温暂缺' : '气温 ' + temp(reading.temp) + unit);
   byId('icon').src = iconUrl(icon);
   byId('description').textContent = label;
   byId('feels').textContent = '体感 ' + temp(current.feels);

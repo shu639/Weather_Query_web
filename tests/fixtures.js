@@ -1,0 +1,53 @@
+// Synthetic API responses, used by Playwright only. Never imported by the site.
+export const FORECAST = 'https://api.open-meteo.com/v1/forecast?*';
+export const SEARCH = 'https://geocoding-api.open-meteo.com/v1/search?*';
+export const locations = [
+  { name: '朝阳', country: '中国', admin1: '辽宁省', latitude: 41.57, longitude: 120.45 },
+  { name: '朝阳', country: '中国', admin1: '北京市', latitude: 39.92, longitude: 116.44 },
+];
+
+const midnight = Date.parse('2026-06-18T00:00:00+08:00') / 1000;
+const daylight = h => h >= 5 && h < 20 ? 1 : 0;
+export const clockAt = (hour = 13) => new Date((midnight + hour * 3600 + 1800) * 1000);
+
+export function forecast({ hour = 13, code = 2, temp = 27 } = {}) {
+  const days = Array.from({ length: 14 }, (_, i) => midnight + (i - 7) * 86400);
+  const hours = Array.from({ length: 26 }, (_, i) => i + hour);
+  const byHour = profile => hours.map(h => profile[h % 24]);
+  const minimum = [18, 18, 16, 19, 20, 21, 20, 19, 18, 20, 22, 21, 18, 17];
+  const maximum = [26, 25, 26, 28, 32, 31, 29, 30, 26, 29, 33, 31, 27, 28];
+  const units = { time: 'unixtime', is_day: '', weather_code: 'wmo code', temperature_2m: '°C' };
+  return {
+    timezone: 'Asia/Shanghai', utc_offset_seconds: 28800,
+    current_units: { ...units, apparent_temperature: '°C', wind_speed_10m: 'km/h', relative_humidity_2m: '%' },
+    current: {
+      time: clockAt(hour).valueOf() / 1000, interval: 900, is_day: daylight(hour),
+      temperature_2m: temp, apparent_temperature: temp == null ? null : temp + 1.5,
+      weather_code: code, relative_humidity_2m: 62, wind_speed_10m: 12,
+    },
+    hourly_units: { ...units, precipitation_probability: '%' },
+    hourly: {
+      time: hours.map(h => midnight + h * 3600), is_day: hours.map(h => daylight(h % 24)),
+      temperature_2m: byHour([21, 20, 20, 19, 19, 19, 20, 21, 22, 23, 24, 25, 26, 27, 29, 30, 29, 27, 25, 24, 23, 23, 22, 21]),
+      weather_code: byHour([1, 0, 0, 0, 2, 2, 2, 61, 80, 3, 2, 1, 0, 2, 0, 1, 2, 3, 80, 61, 2, 0, 0, 1]),
+      precipitation_probability: byHour([5, 0, 0, 0, 5, 10, 20, 58, 62, 42, 25, 10, 5, 5, 5, 8, 15, 30, 65, 50, 20, 5, 0, 0]),
+    },
+    daily_units: {
+      time: 'unixtime', temperature_2m_min: '°C', temperature_2m_max: '°C', temperature_2m_mean: '°C',
+      precipitation_probability_max: '%', sunrise: 'unixtime', sunset: 'unixtime', weather_code: 'wmo code',
+    },
+    daily: {
+      time: days, temperature_2m_min: minimum, temperature_2m_max: maximum,
+      temperature_2m_mean: minimum.map((low, i) => (low + maximum[i]) / 2),
+      sunrise: days.map(t => t + 4 * 3600 + 46 * 60), sunset: days.map(t => t + 19 * 3600 + 45 * 60),
+      weather_code: [2, 61, 0, 1, 2, 3, 2, 80, 61, 2, 0, 1, 95, 3],
+      precipitation_probability_max: [15, 60, 5, 0, 10, 25, 15, 65, 72, 24, 0, 5, 85, 35],
+    },
+  };
+}
+
+export async function mockWeather(page, options = {}) {
+  await page.clock.setFixedTime(clockAt(options.hour));
+  await page.route(FORECAST, route => route.fulfill({ json: forecast(options) }));
+  await page.route(SEARCH, route => route.fulfill({ json: { results: locations } }));
+}

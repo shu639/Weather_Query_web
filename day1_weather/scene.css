@@ -82,7 +82,7 @@
 }
 @container lake (aspect-ratio < 3/2) {
   .lake-print .orb, .lake-print .light-trail { translate: 155px 0; }
-  .lake-print .boat { translate: 120px 0; }
+  .lake-print .boat { translate: 165px 6px; }
   .lake-print .cape { translate: 34px 0; }
   .lake-print .peak { translate: -56px 0; }
   .lake-print .gulls { translate: 170px -36px; }
@@ -90,7 +90,7 @@
 }
 @container lake (aspect-ratio < 11/10) {
   .lake-print .orb, .lake-print .light-trail { translate: 190px 0; }
-  .lake-print .boat { translate: 148px 0; }
+  .lake-print .boat { translate: 187px 4px; }
   .lake-print .gulls { translate: 190px -36px; }
 }
 @media (prefers-reduced-motion: no-preference) {
