@@ -1,0 +1,14 @@
+{
+  "name": "weather-query-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 3957 --bind 127.0.0.1 --directory day1_weather",
+    "test": "node --test tests/*.test.js",
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1"
+  }
+}
