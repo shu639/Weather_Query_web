@@ -11,7 +11,7 @@ const cities = [
 
 const input = byId('cityInput');
 const cache = new Map();
-const ui = { unit: 'C', history: false, stale: false, hour: -1, rain: false };
+const ui = { unit: 'C', history: false, stale: false, hour: -1, rain: false, opened: {} };
 const key = place => place.lat + ',' + place.lon;
 let displayed;
 let pending;
@@ -68,6 +68,7 @@ function expired(report) {
 }
 
 function display(place, report, cached) {
+  if (!displayed || key(displayed.place) !== key(place)) ui.opened = {};
   displayed = {place, report, cached};
   markCity(place);
   ui.stale = expired(report);

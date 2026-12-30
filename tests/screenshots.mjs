@@ -43,6 +43,11 @@ try {
       await page.setViewportSize(original);
     }
     await capture('day');
+    const tomorrow = page.locator('#daily button').nth(1);
+    await tomorrow.click();
+    await page.mouse.move(0, 0);
+    await capture('compare');
+    await tomorrow.click();
     const hours = page.locator('#hourly button');
     await page.locator('#rainChart').click();
     await hours.nth(7).click();

@@ -40,3 +40,13 @@ Playwright 通过真实按钮完成两地“朝阳”的收藏和重载、按坐
 ## 集成结果
 
 在包含 #1、#2 和 #4 的分支上复跑通过 12 项 Node 测试和 22 项 Playwright 场景。第六小时在 390 宽设备上初始露出不足 1% 的边缘，点降水摘要后验证至少 98% 的目标进入视口、焦点正确、重复点击仍选中且没有额外天气请求。另覆盖时段缺值、全零、缓存过期与夏令时回拨。截长图时 Chromium 会重新吸附横向列表，截图脚本按完整页面高度调整后再确认选中的小时在视口内，避免预报时刻滑出图外。
+
+## #7 逐日高低温对照
+
+在 390 和 1440 宽度下展开明天后切换华氏度或降水图，原先的 aria-expanded 会从 true 变成 false。现在以地点和日期管理选择，切换单位和图表后仍展开原日期。预报和历史各保留一个展开项。详情仅在打开时生成，无额外请求。成功换城才清空，慢网与限流保留原对照。过当地午夜后参照日改用月日。
+
+取 [Open-Meteo 逐日字段](https://open-meteo.com/en/docs) temperature_2m_min 和 temperature_2m_max。单日范围、跨日差值用未取整读数，华氏温差乘 1.8，最高最低温独立校验。缺端点、整段倒置时不画范围。两端相等用点表示。色彩之外同时写明升降与数值，关闭动效时直接显示结果。
+
+交互参考 [WAI-ARIA 折叠面板](https://www.w3.org/WAI/ARIA/apg/patterns/accordion/) 和 Radix UI Primitives [c86dc05，MIT](https://github.com/radix-ui/primitives/blob/c86dc05ec93f24ef1a1475d551124abd7335365a/LICENSE) 的[单项状态](https://github.com/radix-ui/primitives/blob/c86dc05ec93f24ef1a1475d551124abd7335365a/packages/react/accordion/src/accordion.tsx#L100-L155)、[键盘导航](https://github.com/radix-ui/primitives/blob/c86dc05ec93f24ef1a1475d551124abd7335365a/packages/react/accordion/src/accordion.tsx#L267-L338)及[键盘和 axe 测试](https://github.com/radix-ui/primitives/blob/c86dc05ec93f24ef1a1475d551124abd7335365a/packages/react/accordion/src/accordion.test.tsx#L34-L140)。使用原生按钮独立实现，未引入 React 或上游代码。
+
+新增 3 项 Node 测试和 4 项 Playwright 场景，覆盖零下、缺值和倒置范围，触屏和键盘展开、单位切换、请求计数、429 重试及跨午夜。以合成响应在 320、360、390 宽度检查展开区和页面溢出，390 宽度抽查减动效与 axe，1440 宽度检查键盘与焦点。

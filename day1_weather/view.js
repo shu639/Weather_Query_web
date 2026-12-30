@@ -1,3 +1,4 @@
+import { dayComparison, rangeScale } from './temperature.js';
 import { condition } from './weather.js';
 import { paintScene } from './scene.js';
 
@@ -125,8 +126,56 @@ function renderHours({hourly, current}, temp, ui, onHour) {
   updateArrows();
 }
 
-function renderDays(days, history, temp, stale, unit) {
-  const position = scale(days.flatMap(day => [day.min, day.max]));
+function rangeTrack(day, position) {
+  const track = element('span', null, 'track');
+  track.setAttribute('aria-hidden', 'true');
+  if (day.min != null && day.max != null && day.min <= day.max) {
+    const bar = element('span');
+    bar.style.left = position(day.min) + '%';
+    bar.style.right = (100 - position(day.max)) + '%';
+    if (day.min === day.max) bar.className = 'point';
+    track.append(bar);
+  }
+  return track;
+}
+
+function comparison(day, other, reference, unit, temp) {
+  const {low, high, span} = dayComparison(day, other, unit);
+  const changes = element('div', null, 'changes');
+  const magnitude = n => n == null ? '—' : Math.abs(n) + '°' + unit;
+  const movement = (title, n) => {
+    const direction = n == null ? ' —' : n === 0 ? '持平' : (n > 0 ? '高 ' : '低 ') + magnitude(n);
+    return element('strong', title + direction, n > 0 ? 'warmer' : n < 0 ? 'cooler' : '');
+  };
+  const section = element('div', null, 'comparison');
+  if (other) {
+    changes.append(element('span', '比' + reference), movement('最高温', high), movement('最低温', low));
+    const position = rangeScale([day, other]);
+    section.append(changes);
+    for (const record of [day, other]) {
+      const range = element('div', null, 'range');
+      const name = element('time', dateLabel(record.date));
+      name.dateTime = record.date;
+      const min = element('span', temp(record.min));
+      const max = element('span', temp(record.max));
+      min.prepend(element('span', '最低温', 'sr'));
+      max.prepend(element('span', '最高温', 'sr'));
+      range.append(name, min, rangeTrack(record, position), max);
+      section.append(range);
+    }
+  }
+  section.append(element('span', '温差 ' + magnitude(span), 'spread'));
+  return section;
+}
+
+function renderDays(report, ui, temp) {
+  const { history, stale, unit, opened } = ui;
+  const scope = history ? 'history' : 'future';
+  const days = report[scope];
+  const position = rangeScale(days);
+  const container = byId('daily');
+  const focused = container.contains(document.activeElement)
+    ? document.activeElement.querySelector('time')?.dateTime : null;
   const list = element('ol');
   days.forEach((day, i) => {
     const li = element('li');
@@ -136,7 +185,6 @@ function renderDays(days, history, temp, stale, unit) {
     date.dateTime = day.date;
     date.append(element('small', dateLabel(day.date)));
     row.append(date);
-
     if (history) {
       row.append(element('span', '均温 ' + temp(day.mean), 'mean'));
     } else {
@@ -144,49 +192,63 @@ function renderDays(days, history, temp, stale, unit) {
       rain.prepend(element('span', '最高小时降水概率', 'sr'));
       row.append(weatherIcon(day.code, true), rain);
     }
-    const track = element('span', null, 'track');
-    if (day.min != null && day.max != null && day.min <= day.max) {
-      const bar = element('span');
-      bar.style.left = position(day.min) * 100 + '%';
-      bar.style.right = (1 - position(day.max)) * 100 + '%';
-      track.append(bar);
-    }
     const low = element('span', temp(day.min), 'min');
     const high = element('strong', temp(day.max));
     low.prepend(element('span', '最低温', 'sr'));
     high.prepend(element('span', '最高温', 'sr'));
-    row.append(low, track, high);
-    const info = element('p', '', 'day-detail');
-    info.hidden = true;
-    info.id = 'day-' + i;
-    const summary = history
-      ? '历史均温 ' + temp(day.mean) + ' · 温差 ' + value(day.max == null || day.min == null || day.min > day.max
-        ? null : (day.max - day.min) * (unit === 'F' ? 1.8 : 1), '°')
-      : condition(day.code, true).label + ' · 日出 ' + solarLabel(day.sunrise, day.date)
-        + ' · 日落 ' + solarLabel(day.sunset, day.date);
-    info.textContent = summary;
+    row.append(low, rangeTrack(day, position), high);
+    const info = element('div', null, 'day-detail');
+    info.id = 'day-' + day.date;
     row.setAttribute('aria-controls', info.id);
-    row.setAttribute('aria-expanded', 'false');
+
+    // Build the detail only on demand. Selection is keyed by local date, not
+    // row index, so a refresh or a different unit cannot silently change it.
+    function show(open) {
+      info.hidden = !open;
+      row.setAttribute('aria-expanded', open);
+      if (!open || info.childElementCount) return;
+      const other = history ? days[i - 1] : i === 0 ? report.history.at(-1) : days[0];
+      const reference = history || stale ? (other && dateLabel(other.date)) : i === 0 ? '昨天' : '今天';
+      const detail = comparison(day, other, reference, unit, temp);
+      const summary = history
+        ? '历史均温 ' + temp(day.mean)
+        : condition(day.code, true).label + ' · 日出 ' + solarLabel(day.sunrise, day.date)
+          + ' · 日落 ' + solarLabel(day.sunset, day.date);
+      detail.append(element('span', summary, 'day-summary'));
+      info.append(detail);
+    }
+    show(opened[scope] === day.date);
     row.onclick = () => {
       const open = info.hidden;
-      for (const other of list.querySelectorAll('[aria-expanded=true]')) {
-        other.setAttribute('aria-expanded', 'false');
-        other.nextElementSibling.hidden = true;
+      const previous = list.querySelector('[aria-expanded=true]');
+      if (previous && previous !== row) {
+        previous.setAttribute('aria-expanded', 'false');
+        previous.nextElementSibling.hidden = true;
       }
-      row.setAttribute('aria-expanded', open);
-      info.hidden = !open;
+      opened[scope] = open ? day.date : null;
+      show(open);
+      if (open) li.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    };
+    row.onkeydown = event => {
+      const count = days.length;
+      const index = { ArrowDown: (i + 1) % count, ArrowUp: (i + count - 1) % count,
+        Home: 0, End: count - 1 }[event.key];
+      if (index == null) return;
+      event.preventDefault();
+      list.children[index].firstElementChild.focus();
     };
     li.append(row, info);
     list.append(li);
   });
-  byId('daily').replaceChildren(list);
+  container.replaceChildren(list);
+  if (focused) list.querySelector('[aria-controls="day-' + focused + '"]')?.focus({preventScroll: true});
   byId('dailyNote').textContent = history
     ? '过去 7 天 · 模型历史均温、最低与最高温'
     : '含当日 7 天 · 日内最大小时降水概率及高低温';
 }
 
 export function render({place, report, cached}, ui, onHour, repaint = true, previewOnly = false) {
-  const {unit, history, stale, hour} = ui;
+  const {unit, stale, hour} = ui;
   const { current, future, timezone } = report;
   const today = future[0];
   const temp = n => value(n == null || unit === 'C' ? n : n * 1.8 + 32, '°');
@@ -235,6 +297,6 @@ export function render({place, report, cached}, ui, onHour, repaint = true, prev
     return;
   }
   renderHours(report, temp, ui, onHour);
-  renderDays(history ? report.history : future, history, temp, stale, unit);
+  renderDays(report, ui, temp);
   document.title = place.name + '天气 · 天气手记';
 }
