@@ -118,11 +118,14 @@ function rows(series, units) {
 // These are instantaneous measurements. Only probability refers to an interval.
 function conditionsAt(read) {
   const wind = read('wind_speed_10m', 'km/h');
+  const direction = read('wind_direction_10m', '°');
   return {
     temp: read('temperature_2m', '°C'), code: read('weather_code'),
     feels: read('apparent_temperature', '°C'), isDay: daylight(read('is_day')),
     humidity: percent(read('relative_humidity_2m', '%')),
     wind: wind < 0 ? null : wind,
+    // A calm vector can still have a numeric bearing. Both 0° and 360° mean north.
+    direction: wind > 0 && direction != null && direction >= 0 && direction <= 360 ? direction : null,
   };
 }
 
@@ -199,8 +202,8 @@ export async function fetchWeather({ lat, lon }, signal) {
     temperature_unit: 'celsius', wind_speed_unit: 'kmh', past_days: 7, forecast_days: 7,
     // Keeping this explicit avoids requesting past_days worth of hourly history.
     forecast_hours: forecastHours,
-    current: 'temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,wind_speed_10m',
-    hourly: 'temperature_2m,weather_code,is_day,precipitation_probability,apparent_temperature,relative_humidity_2m,wind_speed_10m',
+    current: 'temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,wind_speed_10m,wind_direction_10m',
+    hourly: 'temperature_2m,weather_code,is_day,precipitation_probability,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_direction_10m',
     daily: 'temperature_2m_min,temperature_2m_max,temperature_2m_mean,weather_code,precipitation_probability_max,sunrise,sunset',
   }, signal));
 }

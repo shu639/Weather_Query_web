@@ -2,9 +2,14 @@
 import { gzipSync } from 'node:zlib';
 import { forecast } from './fixtures.js';
 
-for (const hours of [26, 170]) {
+for (const [hours, withDirection] of [[26, false], [170, false], [170, true]]) {
   const response = forecast();
+  if (!withDirection) {
+    for (const key of ['current_units', 'current', 'hourly_units', 'hourly']) delete response[key].wind_direction_10m;
+  }
   for (const field of Object.values(response.hourly)) field.length = hours;
   const payload = Buffer.from(JSON.stringify(response));
-  console.log(hours, 'samples:', payload.byteLength, 'bytes JSON,', gzipSync(payload).byteLength, 'bytes gzip');
+  const fields = ['current', 'hourly', 'daily'].flatMap(key => Object.keys(response[key]))
+    .filter(key => key !== 'time' && key !== 'interval').length;
+  console.log(hours, 'samples,', fields, 'fields:', payload.byteLength, 'bytes JSON,', gzipSync(payload).byteLength, 'bytes gzip');
 }

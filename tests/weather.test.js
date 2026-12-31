@@ -14,20 +14,21 @@ function fixture() {
     timezone: 'Asia/Shanghai', utc_offset_seconds: offset,
     current_units: {
       time: 'unixtime', temperature_2m: '°C', apparent_temperature: '°C',
-      wind_speed_10m: 'km/h', relative_humidity_2m: '%',
+      wind_speed_10m: 'km/h', relative_humidity_2m: '%', wind_direction_10m: '°',
     },
     current: {
       time: midnight + 900, temperature_2m: 0, apparent_temperature: -1.4,
-      is_day: 0, weather_code: 0, wind_speed_10m: 0, relative_humidity_2m: 72,
+      is_day: 0, weather_code: 0, wind_speed_10m: 0, relative_humidity_2m: 72, wind_direction_10m: 270,
     },
     hourly_units: {
       time: 'unixtime', temperature_2m: '°C', precipitation_probability: '%',
-      apparent_temperature: '°C', relative_humidity_2m: '%', wind_speed_10m: 'km/h',
+      apparent_temperature: '°C', relative_humidity_2m: '%', wind_speed_10m: 'km/h', wind_direction_10m: '°',
     },
     hourly: {
       time: [-1, 0, 1, 2, 24, 25].map(h => midnight + h * 3600),
       apparent_temperature: [-1, 1, -2.5, 0, null, 4],
       relative_humidity_2m: [78, 64, 0, 100, 101, 66], wind_speed_10m: [4, 7, 15, 0, -1, 9],
+      wind_direction_10m: [315, 355, 0, 270, 120, 180],
       temperature_2m: [-1, 0, 0.3, -0.5, 2, 3], precipitation_probability: [0, 5, 0, 100, null, 5],
       is_day: [0, 0, 0, 0, 0, 0], weather_code: [0, 1, 2, 3, 61, 80],
     },
@@ -103,7 +104,7 @@ test('one forecast request, local day boundaries and unrounded temperature value
     assert.deepEqual(url.searchParams.get(key).split(',').sort(), Object.keys(fields).sort());
   }
   assert.deepEqual(current, {
-    time: '2026-01-01T00:15', temp: 0, feels: -1.4, isDay: false, code: 0, humidity: 72, wind: 0,
+    time: '2026-01-01T00:15', temp: 0, feels: -1.4, isDay: false, code: 0, humidity: 72, wind: 0, direction: null,
   });
   assert.deepEqual(hourly.map(h => h.time), ['2026-01-01T01:00', '2026-01-01T02:00', '2026-01-02T00:00']);
   assert.deepEqual(hourly.map(h => h.probability), [0, 100, null]);
@@ -116,6 +117,47 @@ test('one forecast request, local day boundaries and unrounded temperature value
     sunrise: '2026-01-01T07:00', sunset: '2026-01-01T17:00', polar: null,
   });
   assert.equal(future[6].date, '2026-01-07');
+});
+
+test('wind bearings preserve north at 0° and 360° and require a positive unrounded speed', async t => {
+  const data = fixture();
+  respond(t, data);
+  const read = async () => {
+    const {current, hourly} = await fetchWeather(place);
+    return [current, ...hourly].map(h => [h.wind, h.direction]);
+  };
+  assert.deepEqual(await read(), [[0, null], [15, 0], [0, null], [null, null]]);
+  data.current.wind_speed_10m = 0.1;
+  data.current.wind_direction_10m = 360;
+  data.hourly.wind_speed_10m.splice(2, 3, 0.2, 5, null);
+  data.hourly.wind_direction_10m.splice(2, 3, 360, 22.5, 75);
+  assert.deepEqual(await read(), [[0.1, 360], [0.2, 360], [5, 22.5], [null, null]]);
+  data.current_units.wind_speed_10m = 'mph';
+  data.hourly_units.wind_speed_10m = 'mph';
+  assert.deepEqual(await read(), Array(4).fill([null, null]));
+});
+
+test('missing or invalid directions never shift readings or invalidate speed', async t => {
+  const data = fixture();
+  // Keep non-finite values intact for this validation test. JSON would turn them into null.
+  t.mock.method(globalThis, 'fetch', async () => ({ok: true, json: async () => data}));
+  data.current.wind_speed_10m = 8;
+  data.hourly.wind_speed_10m.fill(12);
+  const check = async () => {
+    const {current, hourly} = await fetchWeather(place);
+    assert.deepEqual([current, ...hourly].map(h => [h.wind, h.direction]),
+      [[8, null], [12, null], [12, null], [12, null]]);
+  };
+  data.current_units.wind_direction_10m = 'rad';
+  delete data.hourly_units.wind_direction_10m;
+  await check();
+  data.current_units.wind_direction_10m = data.hourly_units.wind_direction_10m = '°';
+  data.current.wind_direction_10m = -1;
+  data.hourly.wind_direction_10m.splice(2, 3, NaN, 360.1, '45');
+  await check();
+  delete data.current.wind_direction_10m;
+  data.hourly.wind_direction_10m = [5, 10, 20, 30, 40];
+  await check();
 });
 
 test('hourly apparent temperature, wind and humidity reject incompatible units and invalid samples', async t => {
