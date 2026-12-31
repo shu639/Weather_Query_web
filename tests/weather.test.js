@@ -270,7 +270,8 @@ test('fractional UTC offset preserves local midnight, day boundaries and solar i
   for (const key of ['time', 'sunrise', 'sunset']) data.daily[key] = data.daily[key].map(t => t + shift);
   data.hourly.time = data.hourly.time.map(t => t + shift);
   respond(t, data);
-  const { current, future, history, hourly } = await fetchWeather(place);
+  const { current, future, history, hourly, utcOffsetSeconds } = await fetchWeather(place);
+  assert.equal(utcOffsetSeconds, 20700);
   assert.equal(current.time, '2026-01-01T00:00');
   assert.equal(history[6].date, '2025-12-31');
   assert.equal(future[0].date, '2026-01-01');
