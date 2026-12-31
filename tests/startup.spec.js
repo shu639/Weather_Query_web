@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { FORECAST, locations, mockWeather } from './fixtures.js';
+import { FORECAST, SEARCH, locations, mockWeather } from './fixtures.js';
 
 const key = 'weather.saved.v1';
 const places = locations.map(({ name, admin1, country, latitude, longitude }) => ({
@@ -30,10 +30,19 @@ async function open(page) {
 
 test('keyboard selection distinguishes namesakes and loads only the chosen coordinates on startup', async ({ page }) => {
   const calls = await open(page);
-  for (const place of places) {
+  for (const [i, place] of places.entries()) {
+    const held = Promise.withResolvers();
+    await page.route(SEARCH, route => held.resolve(route), { times: 1 });
     await page.locator('#cityInput').fill(place.name);
     await page.locator('#cityInput').press('Enter');
-    await page.locator('#matches button').filter({ hasText: place.admin1 }).press('Enter');
+    const request = await held.promise;
+    const choices = page.locator('#matches button');
+    await expect(choices).toHaveCount(0);
+    await request.fulfill({json:{results:locations}});
+    await expect(choices.first()).toBeFocused();
+    if (i) await page.keyboard.press('ArrowDown');
+    await expect(choices.filter({ hasText: place.admin1 })).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(page.locator('#region')).toContainText(place.admin1);
     await page.locator('#saveCity').press('Space');
   }

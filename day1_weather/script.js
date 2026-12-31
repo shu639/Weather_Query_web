@@ -34,6 +34,7 @@ function stop() {
   pending?.abort();
   pending = null;
   byId('choices').hidden = true;
+  byId('matches').replaceChildren();
   notify();
 }
 
@@ -162,7 +163,6 @@ function choices(places) {
   if (places.length === 1) return select(places[0]);
 
   const matches = byId('matches');
-  matches.replaceChildren();
   for (const place of places) {
     const button = element('button');
     const coords = [place.lat, place.lon].map(n => n.toFixed(3) + '°').join(', ');
