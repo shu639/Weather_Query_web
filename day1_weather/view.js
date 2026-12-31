@@ -20,8 +20,8 @@ const dateLabel = date => {
   return Number(m) + '/' + Number(d);
 };
 const weekday = date => '周' + '日一二三四五六'[new Date(date + 'T00:00Z').getUTCDay()];
-const value = (n, suffix) => n == null ? '—' : Math.round(n) + suffix;
-const temperature = (n, unit) => value(n == null || unit === 'C' ? n : n * 1.8 + 32, '°');
+export const value = (n, suffix) => n == null ? '—' : Math.round(n) + suffix;
+export const temperature = (n, unit) => value(n == null || unit === 'C' ? n : n * 1.8 + 32, '°');
 const clock = time => time?.slice(11) || '—';
 function solarLabel(timestamp, date) {
   if (!timestamp || timestamp.startsWith(date)) return clock(timestamp);

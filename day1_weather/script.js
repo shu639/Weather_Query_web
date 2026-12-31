@@ -2,6 +2,7 @@ import { fetchWeather, searchPlaces, rainWindow } from './weather.js';
 import { byId, element, focusHour, moveHours, region, render, updateArrows } from './view.js';
 import { savedCities } from './saved.js';
 import { paintScene } from './scene.js';
+import { cityComparison } from './compare.js';
 
 const cities = [
   ['北京', 39.9042, 116.4074, ''], ['上海', 31.2304, 121.4737, ''],
@@ -15,7 +16,8 @@ const ui = { unit: 'C', history: false, stale: false, hour: -1, rain: false, ope
 const key = place => place.lat + ',' + place.lon;
 let displayed;
 let pending;
-const { initial, markCity } = savedCities(select, cities[0]);
+const comparison = cityComparison({current: () => displayed, ui, key, cachedForecast, remember, expired});
+const { initial, markCity } = savedCities(select, cities[0], comparison.sync);
 
 function notify(message = '', action) {
   byId('message').textContent = message;
@@ -32,6 +34,7 @@ function stop() {
   pending?.abort();
   pending = null;
   byId('choices').hidden = true;
+  byId('matches').replaceChildren();
   notify();
 }
 
@@ -125,20 +128,28 @@ byId('hourly').onkeydown = event => {
   buttons[target]?.focus();
 };
 
+function cachedForecast(place) {
+  const hit = cache.get(key(place));
+  if (hit && Date.now() - hit.saved < 600000 && !expired(hit.report)) return hit.report;
+}
+
+function remember(place, report) {
+  cache.set(key(place), {report, saved: Date.now()});
+  if (cache.size > 10) cache.delete(cache.keys().next().value);
+}
+
 function select(place, refresh = false) {
   stop();
   if (!refresh) input.value = '';
-  const id = key(place);
-  const hit = cache.get(id);
-  if (!refresh && hit && Date.now() - hit.saved < 600000 && !expired(hit.report)) {
-    display(place, hit.report, true);
+  const cached = !refresh && cachedForecast(place);
+  if (cached) {
+    display(place, cached, true);
     return;
   }
   const old = displayed ? ' 仍显示' + displayed.place.name + '上次查询的结果。' : '';
   const target = [place.name, region(place)].filter(Boolean).join(' · ');
   run('正在查询' + target + '天气…' + old, signal => fetchWeather(place, signal), report => {
-    cache.set(id, { report, saved: Date.now() });
-    if (cache.size > 10) cache.delete(cache.keys().next().value);
+    remember(place, report);
     display(place, report, false);
   }, () => select(place, true), target);
 }
@@ -152,7 +163,6 @@ function choices(places) {
   if (places.length === 1) return select(places[0]);
 
   const matches = byId('matches');
-  matches.replaceChildren();
   for (const place of places) {
     const button = element('button');
     const coords = [place.lat, place.lon].map(n => n.toFixed(3) + '°').join(', ');
@@ -228,6 +238,7 @@ toggle([byId('future'), byId('history')], button => { ui.history = button.id ===
 
 function checkAge() {
   if (!displayed) return;
+  comparison.checkAge();
   if (ui.stale !== expired(displayed.report)) {
     ui.stale = expired(displayed.report);
     render(displayed, ui, previewHour, false);

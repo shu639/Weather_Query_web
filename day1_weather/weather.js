@@ -189,7 +189,7 @@ function normalize(data) {
     group?.push(sample);
     if (inStrip) hourly.push(sample);
   }
-  return { timezone, validAt: c.time * 1000, current, hourly, byDate, future, history, solar };
+  return { timezone, utcOffsetSeconds: offset, validAt: c.time * 1000, current, hourly, byDate, future, history, solar };
 }
 
 export async function fetchWeather({ lat, lon }, signal) {

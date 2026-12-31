@@ -1,6 +1,6 @@
 // Run against the same entry as the browser tests. The badge is confined to captures.
 import { chromium } from '@playwright/test';
-import { mockWeather } from './fixtures.js';
+import { FORECAST, SEARCH, forecast, mockWeather } from './fixtures.js';
 import { mkdir } from 'node:fs/promises';
 
 const folder = new URL('../docs/screens/', import.meta.url);
@@ -81,6 +81,40 @@ try {
     else await preferred.press('Space');
     await page.locator('#startupPlace').filter({hasText: '辽宁省'}).waitFor();
     await page.screenshot({ path: new URL('startup-' + width + '.png', folder).pathname });
+    await page.locator('#closeSaved').click();
+    // Local 01:30 EDT is the same instant as 13:30 in China on this test date.
+    const ny = forecast({hour: 1, temp: 16, code: 0});
+    ny.timezone = 'America/New_York';
+    ny.utc_offset_seconds = -14400;
+    ny.current.time += 12 * 3600;
+    for (const series of [ny.hourly.time, ny.daily.time, ny.daily.sunrise, ny.daily.sunset]) {
+      series.forEach((t, i) => { series[i] = t + 12 * 3600; });
+    }
+    for (const series of [ny.hourly.temperature_2m, ny.hourly.apparent_temperature, ny.daily.temperature_2m_max,
+      ny.daily.temperature_2m_min, ny.daily.temperature_2m_mean]) {
+      series.forEach((n, i) => { series[i] = n - 4; });
+    }
+    await page.route(SEARCH, route => route.fulfill({json: {results: [
+      {name: '纽约', country: '美国', latitude: 40.71, longitude: -74.01},
+    ]}}), {times: 1});
+    await page.route(FORECAST, route => route.fulfill({json: ny}), {times: 1});
+    await page.locator('#cityInput').fill('纽约');
+    await page.locator('#cityInput').press('Enter');
+    await page.locator('#city').filter({hasText: '纽约'}).waitFor();
+    await page.locator('#saveCity').click();
+    await page.locator('#quick').getByRole('button', { name: '北京' }).click();
+    await page.locator('#openSaved').click();
+    await page.locator('#openCompare').click();
+    await page.locator('#compareCity').selectOption('40.71,-74.01');
+    const shared = page.locator('#compareRange');
+    if (phone) {
+      const box = await shared.boundingBox();
+      await shared.tap({position: {x: 12 + (box.width - 24) / 23, y: box.height / 2}});
+    } else await shared.press('ArrowRight');
+    await page.locator('#compareRight .compare-clock').filter({hasText: '03:00'}).waitFor();
+    await page.locator('#savedStatus').filter({hasText: /^$/}).waitFor({state: 'attached'});
+    await page.mouse.move(0, 0);
+    await page.screenshot({path: new URL('cities-' + width + '.png', folder).pathname});
     await page.close();
   }
 } finally {

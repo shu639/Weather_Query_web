@@ -111,3 +111,26 @@ Playwright 通过真实按钮完成两地“朝阳”的收藏和重载、按坐
 参考 [Rain 7b2ce68，MIT](https://github.com/darkmoonight/Rain/blob/7b2ce68c623d6e247d793eba56709af8f70a8d11/LICENSE) 的[移除与切换主城市](https://github.com/darkmoonight/Rain/blob/7b2ce68c623d6e247d793eba56709af8f70a8d11/lib/features/cities/application/cities_notifier.dart#L367-L410)及[切主城市测试](https://github.com/darkmoonight/Rain/blob/7b2ce68c623d6e247d793eba56709af8f70a8d11/test/features/cities/application/cities_notifier_test.dart#L277-L326)。本页新收藏放在首位，默认城市由独立操作指定，不随排序更改。另参考 [VueUse b8fdcac，MIT](https://github.com/vueuse/vueuse/blob/b8fdcabc74090631b4286038184dac128146ddb8/LICENSE) 的[事件过滤](https://github.com/vueuse/vueuse/blob/b8fdcabc74090631b4286038184dac128146ddb8/packages/core/useStorage/index.ts#L289-L300)和[异常存储测试](https://github.com/vueuse/vueuse/blob/b8fdcabc74090631b4286038184dac128146ddb8/packages/core/useStorage/index.test.ts#L422-L445)。独立实现，未引入运行库。
 
 tests/startup.spec.js 通过真实 UI 验证两地同名、精确坐标、重载请求计数、移除和取消默认、旧版数据、存储禁用或写满、429 重试和多标签页。另查 390 触屏与 320 宽度溢出、键盘焦点、减少动效和 axe 自动规则。使用固定时钟和合成天气。
+
+## #19 两地在同一时刻的天气
+
+原收藏面板只能切城。新入口在已显示天气且另有可选收藏时出现。先选目的地再查询，复用主页面按坐标索引的有效缓存。仅未命中时为所选地点再发一次与首页相同的预报 HTTP 请求。变量与范围沿用 #14，按同一固定版本估算约增加 2 个计量单位。不会按整张收藏列表预取。选择、取消、切换、移除或关闭使用独立的 AbortController，迟到结果不能覆盖新选择。旧报告、缺测和无共同时间分开处理。
+
+### 为什么两个相同的时间戳仍可能无法对比
+
+核对 [Open-Meteo cb8253f 的偏移计算](https://github.com/open-meteo/open-meteo/blob/cb8253f6b00bbf22edcbca460421ab85a434cae3/Sources/App/Helper/ForecastapiQuery.swift#L389-L392)和[显示与读取范围](https://github.com/open-meteo/open-meteo/blob/cb8253f6b00bbf22edcbca460421ab85a434cae3/Sources/App/Helper/ForecastapiQuery.swift#L448-L462)。该版本 hourlyDisplay 使用完整偏移，hourlyRead 用向零截断到小时的偏移。以下为源码推导和合成反例，未从线上取样。
+
+| 地点 | 请求偏移 | 2027-01-15 12:30 UTC 对应的当地显示时刻 | 该版本读取的模型时刻 |
+| --- | --- | --- | --- |
+| 阿德莱德 | +10:30 | 23:00 | 13:00 UTC |
+| 圣约翰斯 | −03:30 | 09:00 | 12:00 UTC |
+
+两列显示戳都是 1800016200000 毫秒。只有两份报告经校验的 utc_offset_seconds 都是 3600 的整数倍，才进入精确毫秒配对。只保留晚于当前时间的共同预报时刻。该字段仅留在内存报告中。各地墙钟、跨日、夏令时回拨及前一小时降水区间仍按每个时刻的 IANA 规则格式化。不推算、改写时标或插值。同一有效时间也不保证两地来自同一批次或同一模型。
+
+### 参考与复现
+
+- [D3 Array 94d4541，ISC](https://github.com/d3/d3-array/blob/94d4541626ae3ac6c847e3d4c6e31aca1a8879b4/LICENSE) 的[交集顺序](https://github.com/d3/d3-array/blob/94d4541626ae3ac6c847e3d4c6e31aca1a8879b4/src/intersection.js#L3-L14)与[日期值测试](https://github.com/d3/d3-array/blob/94d4541626ae3ac6c847e3d4c6e31aca1a8879b4/test/intersection-test.js#L8-L23)启发了按左列顺序查找相同时间键的实现。
+- 参考 [Rain 7b2ce68，MIT](https://github.com/darkmoonight/Rain/blob/7b2ce68c623d6e247d793eba56709af8f70a8d11/LICENSE) 的[城市列表](https://github.com/darkmoonight/Rain/blob/7b2ce68c623d6e247d793eba56709af8f70a8d11/lib/features/cities/presentation/widgets/place_card_list.dart#L35-L102)与[组件测试](https://github.com/darkmoonight/Rain/blob/7b2ce68c623d6e247d793eba56709af8f70a8d11/test/widgets/cities/cities_widgets_test.dart#L381-L428)处理城市加载与缺失。参考 [SWR 94befc9，MIT](https://github.com/vercel/swr/blob/94befc9df6bae22703f949d686e7bf1948e4d26d/LICENSE) 的[过时请求判定](https://github.com/vercel/swr/blob/94befc9df6bae22703f949d686e7bf1948e4d26d/src/index/use-swr.ts#L409-L440)及[请求键测试](https://github.com/vercel/swr/blob/94befc9df6bae22703f949d686e7bf1948e4d26d/test/use-swr-key.test.tsx#L155-L180)。独立实现，未复制上游代码或新增运行依赖。
+- 按 README 启动测试环境。运行 `npm test` 与 `npm run test:browser -- tests/compare.spec.js tests/compare-offset.spec.js`。在合成时钟下测试 1440 键盘、390 触屏、320 宽度、减少动效、axe、慢请求、取消、429、超时、过期、跨标签移除和缓存。纽约 2026-11-01 两个 01:00 分别显示 GMT-4 与 GMT-5，测试气温 22° 与 19°，降水概率 11% 与 72%。对上述半小时时区反例，单城均可查，对比隐藏且温差清空。
+- 另在 390×844 Chromium 触屏模拟中，从搜索入口收藏纽约并设为默认，回到北京再拖动至纽约 6 月 18 日 21:00。北京显示 6 月 19 日 09:00，两列区间分别为 08:00–09:00 和 20:00–21:00。两次天气请求均来自此前的单城查询。对比未改动收藏和默认标记。[手机](screens/cities-390.png)和[桌面](screens/cities-1440.png)截图展示同一天的另一组时刻。以上天气全部来自合成响应。
+- 未拦截的北京地名、预报请求在当前环境仍为 CONNECT 403。没有收到服务端 JSON，真实数据、部署环境和线上配额未验证。
