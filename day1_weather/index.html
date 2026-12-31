@@ -128,6 +128,7 @@
         <span>降水概率 <span id="planInterval"></span> <strong id="planRain"></strong></span>
       </div>
       <div id="planTrack">
+        <div id="outingBands" aria-hidden="true"></div>
         <div id="planPlot" aria-hidden="true"></div>
         <div id="planCursor" aria-hidden="true"><i></i></div>
         <div id="planTicks" aria-hidden="true"></div>
@@ -139,6 +140,22 @@
         <button id="planNext" aria-label="下一个预报时刻"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
         <button id="closePlan">收起</button>
       </div>
+      <section id="outing" aria-label="按降水概率筛选连续时段">
+        <div class="outing-head">
+          <label for="outingLimit">
+            <strong>连续 2 小时以上</strong>
+            <span>每小时降水概率不超过</span>
+          </label>
+          <select id="outingLimit" aria-describedby="outingRule">
+            <option value="10">10%</option>
+            <option value="30" selected>30%</option>
+            <option value="50">50%</option>
+          </select>
+        </div>
+        <div id="outingList"></div>
+        <p id="outingRule">当地 06:00–22:00 · 仅筛选未来完整小时</p>
+        <p id="outingNote" role="status"></p>
+      </section>
       <p class="sr" id="planStatus" role="status"></p>
     </section>
   </template>

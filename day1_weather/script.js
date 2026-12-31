@@ -243,6 +243,7 @@ function checkAge() {
     ui.stale = expired(displayed.report);
     render(displayed, ui, previewHour, false);
   }
+  byId('planner')?.dispatchEvent(new Event('clockchange'));
   showPeak();
 }
 document.addEventListener('visibilitychange', checkAge);
