@@ -1,4 +1,5 @@
 import { dayPlanner } from './planner.js';
+import { renderWind } from './wind-view.js';
 import { dayComparison, rangeScale } from './temperature.js';
 import { daylightAt, formatDuration } from './daylight.js';
 import { condition } from './weather.js';
@@ -114,11 +115,11 @@ export function moveHours(direction) {
 
 // Only scroll the horizontal list. The upper and lower "now" actions can
 // otherwise move the page by a whole screen when restoring keyboard focus.
-export function focusHour(index, center = false) {
+export function focusHour(index, center = false, focus = true) {
   const rail = byId('hourly');
   const target = rail.querySelectorAll('button')[index];
   if (!target) return;
-  target.focus({preventScroll: true});
+  if (focus) target.focus({preventScroll: true});
   const viewport = rail.getBoundingClientRect();
   const box = target.getBoundingClientRect();
   if (center || box.left < viewport.left || box.right > viewport.right) {
@@ -340,7 +341,12 @@ export function render({place, report, cached}, ui, onHour, repaint = true, prev
     document.documentElement.dataset.night = night;
     document.querySelector('meta[name="theme-color"]').content = night ? '#101f33' : '#f5f8f8';
     byId('hero').classList.toggle('night', night);
-    paintScene(byId('scene'), icon, reading.isDay);
+    const scene = byId('scene');
+    const sky = icon + '/' + reading.isDay;
+    if (scene.dataset.conditions !== sky) {
+      paintScene(scene, icon, reading.isDay);
+      scene.dataset.conditions = sky;
+    }
   }
   byId('now').hidden = byId('report').hidden = false;
   byId('city').textContent = place.name;
@@ -350,7 +356,7 @@ export function render({place, report, cached}, ui, onHour, repaint = true, prev
   byId('preview').hidden = byId('hourInfo').hidden = byId('previewRain').hidden = !preview;
   byId('rainNote').hidden = byId('high').hidden = byId('low').hidden = !!preview;
   const feels = '体感 ' + temp(reading.feels);
-  const wind = value(reading.wind, ' km/h');
+  const wind = renderWind(report, ui, hourLabel, onHour, previewOnly);
   const humidity = value(reading.humidity, '%');
   const rain = preview ? '前 1 小时降水概率 ' + value(preview.probability, '%') : '';
   const sunEvent = renderDaylight(report, preview, date, time);
@@ -360,7 +366,7 @@ export function render({place, report, cached}, ui, onHour, repaint = true, prev
     hourReading.replaceChildren(
       element('strong', dateLabel(date) + ' ' + time + ' · ' + label + ' ' + temp(reading.temp)),
       element('span', feels + ' · ' + rain),
-      element('span', '风速 ' + wind + '，湿度 ' + humidity + '，' + sunEvent, 'sr'),
+      element('span', wind + '，湿度 ' + humidity + '，' + sunEvent, 'sr'),
     );
   } else hourReading.replaceChildren();
   byId('rainChart').setAttribute('aria-pressed', ui.rain);
@@ -378,7 +384,6 @@ export function render({place, report, cached}, ui, onHour, repaint = true, prev
   byId('details').setAttribute('aria-label', preview ? dateLabel(date) + ' ' + time + ' 预报详情' : '当前天气详情');
   byId('windTitle').textContent = preview ? '预报风速' : '当前风速';
   byId('humidityTitle').textContent = preview ? '预报湿度' : '当前湿度';
-  byId('windSpeed').textContent = wind;
   byId('humidity').textContent = humidity;
   byId('stale').textContent = stale
     ? '数据已过期，仅供参考。请刷新后再查看当前天气。' : '';

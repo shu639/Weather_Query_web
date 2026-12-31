@@ -108,7 +108,8 @@ function previewHour(index, focus = 'hour') {
   const lastHour = ui.hour;
   ui.hour = index === ui.hour ? -1 : index;
   render(displayed, ui, previewHour, true, true);
-  if (focus === 'hero') byId('update').focus({preventScroll: true});
+  if (focus === 'wind') focusHour(Math.max(0, index), false, false);
+  else if (focus === 'hero') byId('update').focus({preventScroll: true});
   else if (focus !== 'keep') focusHour(index === -1 ? lastHour : index, focus === 'center');
 }
 

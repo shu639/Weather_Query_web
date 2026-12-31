@@ -125,6 +125,22 @@ try {
     await page.locator('#savedStatus').filter({hasText: /^$/}).waitFor({state: 'attached'});
     await page.mouse.move(0, 0);
     await page.screenshot({path: new URL('cities-' + width + '.png', folder).pathname});
+    await page.locator('#closeSaved').click();
+    await page.locator('#future').click();
+    const wind = page.locator('#windRange');
+    await wind.scrollIntoViewIfNeeded();
+    if (phone) {
+      const box = await wind.boundingBox();
+      await wind.tap({position: {x:box.width / 2, y:box.height / 2}});
+    } else {
+      await wind.press('Home');
+      for (let i = 0; i < 12; i++) await wind.press('ArrowRight');
+    }
+    await page.locator('#windTime').filter({hasText:'06/19 01:00'}).waitFor();
+    await badge.evaluate(el => el.style.position = 'sticky');
+    await page.locator('.hours').evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 38));
+    await page.mouse.move(0, 0);
+    await page.screenshot({path: new URL('wind-' + width + '.png', folder).pathname});
     await page.close();
   }
 } finally {

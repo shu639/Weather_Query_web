@@ -78,6 +78,7 @@ test('align instants across time zones and missing samples, keeping the original
   await expect(left.locator('.compare-temp')).toContainText('30°');
   await expect(left.locator('.compare-interval')).toHaveText('14:00–15:00');
   await expect(right.locator('.compare-interval')).toHaveText('02:00–03:00');
+  await expect(right.locator('.compare-direction')).toHaveText('北风 341°');
   for (const [field, value] of Object.entries({
     temp: '12°', feels: '10°', wind: '7 km/h', humidity: '91%', rain: '72%',
   })) await expect(right.locator('.compare-' + field)).toContainText(value);
