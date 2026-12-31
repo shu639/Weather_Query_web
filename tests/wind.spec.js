@@ -34,6 +34,7 @@ test('wind and home previews stay in sync, take the short turn across north and 
   await range.press('ArrowRight');
   await expect(range).toBeFocused();
   await expect(hours.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(hours.first()).toHaveCSS('transition-property', 'transform');
   await expect(page.locator('#windDirection')).toContainText(/北风.*5°/);
   await expect(page.locator('#windTime')).toContainText('15:00');
   await expect(page.locator('#windSpeed')).toHaveText('18 km/h');

@@ -26,6 +26,14 @@
 
 [手机时段筛选](docs/screens/outing-390.png) · [桌面时段筛选](docs/screens/outing-1440.png) · 均为合成测试数据
 
+## 风从哪里来
+
+逐小时预报下面的罗盘标出风吹来的方向。西北风 315° 表示风从西北方吹来。拖动风速图，或用方向键逐时切换，罗盘、选中小时、风速、湿度和白昼进度会一起变化。按 Home 或 Esc 回到模型当前读数，End 查看最后一个小时。展开逐日预报和两地对比也能看风向。
+
+风速和风向为距地面 10 米的时刻值。图柱按样本顺序排列，高度按本次预报的风速范围缩放，第一根为模型当前值。0 km/h 显示静风，风向缺测或静风时不画指针。0° 和 360° 均指北。该功能不读取设备定位或指南针。
+
+[13 秒触屏实录（无声）](docs/demos/wind.mp4) · [手机风向图](docs/screens/wind-390.png) · [桌面风向图](docs/screens/wind-1440.png) · 合成测试数据
+
 ## 明天比今天冷多少
 
 点开“一周天气”中的任意一天，在同一温标上比较两段高低温。以今天为参照看未来，点今天可与昨天比较，历史按相邻两天比较。历史第一天只显示本日信息。最高温、最低温的变化按原始读数计算，保留到 0.1 度。两端显示取整值，直接相减可能与标出的差值略有不同。
@@ -106,6 +114,7 @@ npm run test:browser
 
 ```sh
 WEATHER_VIDEO=day-planner.mp4 node tests/record-planner.mjs
+WEATHER_VIDEO=wind.mp4 node tests/record-planner.mjs --wind
 node tests/forecast-size.mjs
 ```
 

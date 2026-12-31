@@ -242,6 +242,8 @@ footer { color: var(--subtle); font-size: 13px; padding: 25px 0 30px; flex-wrap:
 }
 @media (prefers-reduced-motion: no-preference) {
   body, .panel, form, button, .switch { transition: color .25s, background-color .25s, transform .2s, border-color .25s; }
+  /* A moving wind cursor can pass several cells in 250 ms. Only one may look selected. */
+  #hourly button { transition-property: transform; }
   #hourly { scroll-behavior: smooth; }
   @keyframes appear { from { transform: translateY(5px); } }
   #choices, #report, #daily ol { animation: appear .25s both; }

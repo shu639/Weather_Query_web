@@ -87,7 +87,7 @@
 }
 @media (max-width: 650px) { #windField { padding: 12px 14px; } }
 @media (prefers-reduced-motion: no-preference) {
-  #windRotor { transition: transform .32s cubic-bezier(.2,.72,.29,1); }
+  #windRotor { transition: transform .21s cubic-bezier(.2,.72,.29,1); }
 }
 @media (forced-colors: active) {
   .wind-needle, .wind-hub, .wind-origin, .wind-labels text { fill: CanvasText !important; }
