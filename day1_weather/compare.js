@@ -4,6 +4,7 @@ import { alignedGrid, commonHours, compareClock } from './common-hours.js';
 import { difference } from './temperature.js';
 import { paintScene } from './scene.js';
 import { adjacent, position, temperatureLine, temperatureScale } from './hour-chart.js';
+import { windReading } from './wind.js';
 
 const details = (place, coordinates) => [region(place), coordinates && place.lat + '°, ' + place.lon + '°'].filter(Boolean).join(' · ');
 const name = (place, coordinates = false) => [place.name, details(place, coordinates)].filter(Boolean).join(' · ');
@@ -35,12 +36,14 @@ function makeColumn(container, {place, report}, unit, coordinates) {
     find('weather').textContent = label;
     find('temp').textContent = temperature(sample.temp, unit);
     find('feels').textContent = temperature(sample.feels, unit);
-    find('wind').textContent = value(sample.wind, ' km/h');
+    const wind = windReading(sample);
+    find('wind').textContent = wind.speed;
+    find('direction').textContent = wind.label;
     find('humidity').textContent = value(sample.humidity, '%');
     find('rain').textContent = value(sample.probability, '%');
     find('interval').textContent = interval;
     return [name(place, coordinates), time, label, '气温 ' + find('temp').textContent,
-      '体感 ' + find('feels').textContent, '风速 ' + find('wind').textContent,
+      '体感 ' + find('feels').textContent, '风速 ' + wind.speed, '风向 ' + wind.label,
       '湿度 ' + find('humidity').textContent, interval + ' 降水概率 ' + find('rain').textContent].join('，');
   };
 }

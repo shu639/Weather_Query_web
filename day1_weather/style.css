@@ -177,7 +177,7 @@ form button, #retry { padding: 0 23px; color: white; background: #006c70; }
 .arrows button { display: grid; place-content: center; padding: 0; width: 42px; }
 #back svg { transform: rotate(180deg); }
 #hourly {
-  margin-block: 16px 10px;
+  margin-block: 16px 4px;
   min-height: 196px;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
@@ -251,7 +251,7 @@ footer { color: var(--subtle); font-size: 13px; padding: 25px 0 30px; flex-wrap:
   #report { grid-template-columns: minmax(0, 1.2fr) minmax(374px, 1fr); gap: 14px; }
   .panel { padding: 17px; }
   #daily li > button { gap: 2px; }
-  .hero-copy { min-height: 292px; }
+  .hero-copy { min-height: 304px; }
   dd { font-size: 18px; }
 }
 @media (max-width: 850px) {
@@ -342,6 +342,9 @@ footer { color: var(--subtle); font-size: 13px; padding: 25px 0 30px; flex-wrap:
 #hourReading strong { color: var(--accent); }
 #hourReading span { color: var(--subtle); font-size: 13px; }
 #hourInfo button { flex: none; min-height: 42px; }
+/* The wind slider below must not move when its first preview reveals the return button. */
+#rainNote { min-height: 42px; }
+.panel.hours { padding-bottom: 10px; }
 #hourly button[aria-pressed="true"], #daily button[aria-expanded="true"] {
   color: var(--accent); background: var(--tone); box-shadow: 0 0 0 1px var(--accent) inset;
 }

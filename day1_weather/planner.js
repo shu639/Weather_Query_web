@@ -2,6 +2,7 @@ import { condition, rainIntervals } from './weather.js';
 import { paintScene } from './scene.js';
 import { adjacent, position, temperatureLine, temperatureScale } from './hour-chart.js';
 import { outingFilter } from './outing-view.js';
+import { windReading } from './wind.js';
 
 const hour = 3600000;
 
@@ -66,7 +67,9 @@ export function dayPlanner({ hours, day, ui, row, temp, hourLabel, timezone, val
     el.planWeather.textContent = label;
     el.planTemp.textContent = temp(sample.temp);
     el.planFeels.textContent = temp(sample.feels);
-    el.planWind.textContent = reading(sample.wind, ' km/h');
+    const wind = windReading(sample);
+    el.planWind.textContent = wind.speed;
+    el.planDirection.textContent = wind.label;
     el.planHumidity.textContent = reading(sample.humidity, '%');
     el.planRain.textContent = reading(sample.probability, '%');
     el.planInterval.textContent = intervals[i];
@@ -82,7 +85,7 @@ export function dayPlanner({ hours, day, ui, row, temp, hourLabel, timezone, val
     markOuting(i);
     const description = [
       day.date, labels[i], label, '气温 ' + el.planTemp.textContent + (sample.temp == null ? '' : ui.unit),
-      '体感 ' + el.planFeels.textContent, '风速 ' + el.planWind.textContent, '湿度 ' + el.planHumidity.textContent,
+      '体感 ' + el.planFeels.textContent, '风速 ' + el.planWind.textContent, '风向 ' + wind.label, '湿度 ' + el.planHumidity.textContent,
       intervals[i] + ' 降水概率 ' + el.planRain.textContent,
     ].join('，');
     slider.setAttribute('aria-valuetext', description);
