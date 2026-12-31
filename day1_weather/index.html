@@ -83,8 +83,12 @@
         <div class="compare-controls">
           <p id="compareDelta"></p>
           <label for="compareRange" id="compareLabel">选择共同预报时刻</label>
-          <input type="range" id="compareRange" min="0" step="1">
-          <div class="row"><span id="compareStart"></span><span id="compareEnd"></span></div>
+          <div id="compareTrack">
+            <div id="comparePlot" aria-hidden="true"></div>
+            <div id="compareCursor" aria-hidden="true"><i></i><i></i></div>
+            <input type="range" id="compareRange" min="0" step="1">
+          </div>
+          <div class="row" id="compareEnds"><span id="compareStart"></span><span id="compareEnd"></span></div>
         </div>
       </div>
     </section>

@@ -3,17 +3,19 @@ import { condition, fetchWeather, rainIntervals } from './weather.js';
 import { alignedGrid, commonHours, compareClock } from './common-hours.js';
 import { difference } from './temperature.js';
 import { paintScene } from './scene.js';
+import { adjacent, position, temperatureLine, temperatureScale } from './hour-chart.js';
 
-const name = place => [place.name, region(place)].filter(Boolean).join(' · ');
+const details = (place, coordinates) => [region(place), coordinates && place.lat + '°, ' + place.lon + '°'].filter(Boolean).join(' · ');
+const name = (place, coordinates = false) => [place.name, details(place, coordinates)].filter(Boolean).join(' · ');
 
-function makeColumn(container, {place, report}, unit) {
+function makeColumn(container, {place, report}, unit, coordinates) {
   const {timezone, hourly} = report;
   const clock = compareClock(timezone);
   const intervals = new Map();
   container.replaceChildren(byId('compareTemplate').content.cloneNode(true));
   const find = key => container.querySelector('.compare-' + key);
   find('city').textContent = place.name;
-  find('region').textContent = region(place);
+  find('region').textContent = details(place, coordinates);
   let sky;
   return sample => {
     const {icon, label} = condition(sample.code, sample.isDay);
@@ -37,26 +39,53 @@ function makeColumn(container, {place, report}, unit) {
     find('humidity').textContent = value(sample.humidity, '%');
     find('rain').textContent = value(sample.probability, '%');
     find('interval').textContent = interval;
-    return [name(place), time, label, '气温 ' + find('temp').textContent,
+    return [name(place, coordinates), time, label, '气温 ' + find('temp').textContent,
       '体感 ' + find('feels').textContent, '风速 ' + find('wind').textContent,
       '湿度 ' + find('humidity').textContent, interval + ' 降水概率 ' + find('rain').textContent].join('，');
   };
 }
 
+function drawTrends(pairs) {
+  const plot = byId('comparePlot');
+  const cursor = byId('compareCursor');
+  plot.replaceChildren();
+  const height = temperatureScale(pairs.flat(), 14, 86);
+  const series = [0, 1].map(n => pairs.map(pair => pair[n]));
+  for (const samples of series) {
+    const layer = document.createElement('div');
+    temperatureLine(layer, samples, height);
+    plot.append(layer);
+  }
+  return index => {
+    cursor.style.left = position(index, pairs.length) + '%';
+    pairs[index].forEach(({temp}, column) => {
+      const point = cursor.children[column];
+      point.hidden = temp == null;
+      if (!point.hidden) point.style.top = height(temp) + '%';
+    });
+  };
+}
+
 function drawPair(left, right, pairs, unit, selected) {
-  const updateLeft = makeColumn(byId('compareLeft'), left, unit);
-  const updateRight = makeColumn(byId('compareRight'), right, unit);
+  const coordinates = name(left.place) === name(right.place);
+  const updateLeft = makeColumn(byId('compareLeft'), left, unit, coordinates);
+  const updateRight = makeColumn(byId('compareRight'), right, unit, coordinates);
   const slider = byId('compareRange');
   const clock = compareClock(left.report.timezone);
-  const describe = place => left.place.name === right.place.name ? name(place) : place.name;
+  const describe = place => left.place.name === right.place.name ? name(place, coordinates) : place.name;
   const last = pairs.length - 1;
+  const gap = pairs.map(([a]) => a).some((_, i, samples) => i && !adjacent(samples, i));
+  const mark = drawTrends(pairs);
   slider.max = last;
+  if (!last && document.activeElement === slider) byId('compareCity').focus();
   slider.disabled = !last;
-  byId('compareLabel').textContent = last ? '按' + left.place.name + '当地时间选择 · ' + (last + 1) + ' 个时刻' : '仅 1 个共同预报时刻';
+  byId('compareTrack').hidden = byId('compareEnds').hidden = !last;
+  byId('compareLabel').textContent = last ? '拖动查看 · ' + left.place.name + '时间 · ' + (last + 1) + ' 个时刻' + (gap ? ' · 有断档' : '') : '仅 1 个共同预报时刻';
   byId('compareStart').textContent = clock(pairs[0][0]);
   byId('compareEnd').textContent = last ? clock(pairs[last][0]) : '';
   function choose(index) {
     const [a, b] = pairs[index];
+    mark(index);
     const leftText = updateLeft(a);
     const rightText = updateRight(b);
     const delta = difference(b.temp, a.temp, unit);
@@ -86,6 +115,9 @@ export function cityComparison({ current, ui, key, cachedForecast, remember, exp
   let pairs = [];
 
   function feedback(text, allowRetry = false) {
+    if ((document.activeElement === cancel && !pending) || (document.activeElement === retry && !allowRetry)) {
+      city.focus();
+    }
     message.textContent = text;
     retry.hidden = !allowRetry;
     cancel.hidden = !pending;
@@ -96,9 +128,11 @@ export function cityComparison({ current, ui, key, cachedForecast, remember, exp
     pending = null;
     right = null;
     pairs = [];
+    if (dialog.open && result.contains(document.activeElement)) city.focus();
     result.hidden = true;
     byId('compareLeft').replaceChildren();
     byId('compareRight').replaceChildren();
+    byId('comparePlot').replaceChildren();
     byId('compareDelta').textContent = '';
     byId('compareRange').removeAttribute('aria-valuetext');
     byId('compareRange').oninput = null;
@@ -181,7 +215,8 @@ export function cityComparison({ current, ui, key, cachedForecast, remember, exp
     feedback('');
     dialog.scrollTop = 0;
     if (open) {
-      byId('compareWith').textContent = '选择与' + left.place.name + '对比的收藏城市';
+      const duplicate = [...options.values()].some(place => name(left.place) === name(place));
+      byId('compareWith').textContent = '选择与' + (duplicate ? name(left.place, true) : left.place.name) + '对比的收藏城市';
       city.focus();
       checkAge();
     } else if (dialog.open) {
@@ -197,8 +232,8 @@ export function cityComparison({ current, ui, key, cachedForecast, remember, exp
     toggle.hidden = !options.size;
     city.replaceChildren(new Option('选择一座收藏城市', ''));
     for (const [id, place] of options) {
-      const duplicate = [...options.values()].some(p => p !== place && name(p) === name(place));
-      city.add(new Option(name(place) + (duplicate ? ' · ' + id : ''), id));
+      const duplicate = [origin.place, ...options.values()].some(p => p !== place && name(p) === name(place));
+      city.add(new Option(name(place, duplicate), id));
     }
     if (panel.hidden) return;
     if (origin !== left || !options.size) return switchView(false);

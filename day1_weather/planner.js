@@ -1,31 +1,14 @@
 import { condition, rainIntervals } from './weather.js';
 import { paintScene } from './scene.js';
+import { adjacent, position, temperatureLine, temperatureScale } from './hour-chart.js';
 
 const hour = 3600000;
-const adjacent = (samples, i) => i > 0 && samples[i].validAt - samples[i - 1].validAt === hour;
-const position = (i, count) => count === 1 ? 50 : 100 * i / (count - 1);
 
-// Equal spacing represents sample order. Never join temperatures across missing times.
 function drawPlot(plot, ticks, samples, labels) {
-  const values = samples.map(s => s.temp).filter(Number.isFinite);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const height = n => min === max ? 28 : 48 - (n - min) / (max - min) * 40;
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 100 100');
-  svg.setAttribute('preserveAspectRatio', 'none');
-  const line = document.createElementNS(svg.namespaceURI, 'path');
-  let path = '';
-  samples.forEach(({temp, probability}, i) => {
+  const height = temperatureScale(samples, 8, 48);
+  temperatureLine(plot, samples, height);
+  samples.forEach(({probability}, i) => {
     const x = position(i, samples.length);
-    if (temp != null) {
-      const joined = adjacent(samples, i) && samples[i - 1].temp != null;
-      path += (joined ? 'L' : 'M') + x + ' ' + height(temp);
-      const dot = document.createElement('i');
-      dot.style.left = x + '%';
-      dot.style.top = height(temp) + '%';
-      plot.append(dot);
-    }
     if (probability != null) {
       const bar = document.createElement('span');
       bar.style.left = x + '%';
@@ -33,9 +16,6 @@ function drawPlot(plot, ticks, samples, labels) {
       plot.append(bar);
     }
   });
-  line.setAttribute('d', path);
-  svg.append(line);
-  plot.prepend(svg);
   const count = Math.min(samples.length, 5);
   for (let j = 0; j < count; j++) {
     const span = samples.length >= 16 ? samples.length : samples.length - 1;

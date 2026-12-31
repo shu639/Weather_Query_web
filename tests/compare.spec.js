@@ -85,6 +85,8 @@ test('align instants across time zones and missing samples, keeping the original
   await page.locator('#compareRange').press('ArrowRight');
   await expect(right.locator('.compare-clock')).toContainText('04:00');
   await expect(right.locator('.compare-temp')).toContainText('—');
+  await expect(page.locator('#compareCursor i').last()).toBeHidden();
+  await expect(page.locator('#comparePlot path').last()).toHaveAttribute('d', /^M[^M]+M/);
   await expect(page.locator('#compareDelta')).not.toContainText(/18|29|NaN/);
   await page.keyboard.press('Escape');
   await expect(page.locator('#openCompare')).toBeFocused();
@@ -231,4 +233,31 @@ test('unit changes scale the difference without adding the Fahrenheit offset', a
   await expect(page.locator('#compareRight .compare-temp')).toHaveText('54°');
   await expect(page.locator('#compareLeft .compare-temp')).toHaveText('86°');
   await expect(page.locator('#compareRight .compare-feels')).toHaveText('50°');
+});
+
+test('ambiguous names include coordinates and disappearing controls restore keyboard focus', async ({page}) => {
+  const calls = await open(page);
+  const duplicate = {...cities[0], lat:31.2304, lon:121.4737};
+  await page.evaluate(row => localStorage.setItem('weather.saved.v1', JSON.stringify([row])), duplicate);
+  const city = await enter(page);
+  await expect(page.locator('#compareWith')).toContainText('39.9042°');
+  await expect(city.locator('option').last()).toContainText('31.2304°');
+  const held = Promise.withResolvers();
+  await page.route(FORECAST, route => held.resolve(route), {times:1});
+  await page.keyboard.press('ArrowDown');
+  const request = await held.promise;
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#compareCancel')).toBeFocused();
+  const data = forecast();
+  data.hourly.temperature_2m[1] = 20;
+  await request.fulfill({json:data});
+  await expect(city).toBeFocused();
+  await expect(page.locator('#compareDelta')).toContainText(/31\.2304.*39\.9042/);
+  await expect(page.locator('#compareLeft .compare-region')).toContainText('39.9042°');
+  await expect(page.locator('#compareRight .compare-region')).toContainText('31.2304°');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#compareRange')).toBeFocused();
+  await page.clock.fastForward(61 * 60000);
+  await expect(city).toBeFocused();
+  expect(calls).toEqual([beijing, shanghai]);
 });
