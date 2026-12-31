@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="./scene.css">
   <link rel="stylesheet" href="./daylight.css">
   <link rel="stylesheet" href="./planner.css">
+  <link rel="stylesheet" href="./compare.css">
   <script type="module" src="./script.js"></script>
 </head>
 <body>
@@ -42,7 +43,12 @@
     </div>
   </header>
   <dialog id="saved" aria-labelledby="savedTitle" aria-describedby="storageInfo">
-    <div class="row"><h2 id="savedTitle">收藏的城市</h2><button id="closeSaved">关闭</button></div>
+    <div class="row">
+      <h2 id="savedTitle">收藏的城市</h2>
+      <button id="openCompare" aria-expanded="false" aria-controls="comparison" hidden>两地对比</button>
+      <button id="closeSaved">关闭</button>
+    </div>
+    <div id="savedMain">
     <div id="startupCard">
       <svg viewBox="0 0 165 85" aria-hidden="true">
         <circle cx="106" cy="30" r="27" fill="#ffedbb" opacity=".45"/>
@@ -62,7 +68,41 @@
     <p id="savedEmpty">查到天气后，点城市名旁的星标即可收藏。</p>
     <ul id="savedList"></ul>
     <p id="savedNotice" role="status"></p>
+    </div>
+    <section id="comparison" aria-label="两地同一时刻预报" hidden>
+      <label for="compareCity" id="compareWith"></label>
+      <select id="compareCity"></select>
+      <p id="compareMessage" role="status"></p>
+      <button id="compareRetry" hidden>重试</button>
+      <button id="compareCancel" hidden>取消查询</button>
+      <div id="compareResult" hidden>
+        <div class="compare-pair">
+          <section id="compareLeft"></section>
+          <section id="compareRight"></section>
+        </div>
+        <div class="compare-controls">
+          <p id="compareDelta"></p>
+          <label for="compareRange" id="compareLabel">选择共同预报时刻</label>
+          <input type="range" id="compareRange" min="0" step="1">
+          <div class="row"><span id="compareStart"></span><span id="compareEnd"></span></div>
+        </div>
+      </div>
+    </section>
   </dialog>
+  <template id="compareTemplate">
+    <h3 class="compare-city"></h3>
+    <div class="compare-region"></div>
+    <div class="compare-sky" aria-hidden="true"></div>
+    <time class="compare-clock"></time>
+    <div class="compare-reading"><strong class="compare-temp"></strong><span class="compare-weather"></span></div>
+    <dl class="compare-list">
+      <div><dt>体感</dt><dd class="compare-feels"></dd></div>
+      <div><dt>风速</dt><dd class="compare-wind"></dd></div>
+      <div><dt>湿度</dt><dd class="compare-humidity"></dd></div>
+      <div><dt>降水概率</dt><dd class="compare-rain"></dd></div>
+    </dl>
+    <p class="compare-interval"></p>
+  </template>
   <p id="savedStatus" role="status"></p>
   <template id="planTemplate">
     <section id="planner" aria-label="当日分时预报">

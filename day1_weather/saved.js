@@ -35,7 +35,7 @@ function decode(value) {
   return saved;
 }
 
-export function savedCities(select, fallback) {
+export function savedCities(select, fallback, syncCompare) {
   const dialog = byId('saved');
   const list = byId('savedList');
   const save = byId('saveCity');
@@ -65,6 +65,7 @@ export function savedCities(select, fallback) {
   }
 
   function draw() {
+    syncCompare(items);
     const focused = list.contains(document.activeElement) ? document.activeElement : null;
     const focusId = focused?.parentElement.dataset.key;
     const preferred = items.find(item => item.startup) ?? fallback;
