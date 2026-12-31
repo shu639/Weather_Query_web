@@ -95,3 +95,40 @@
   .plan-reading { padding-inline: 12px; }
   #planWeather { font-size: 13px; }
 }
+
+/* Bands cover the forecast endpoints used by each listed interval. */
+#outingBands { position: absolute; inset: 0 0 auto; height: 80px; }
+#outingBands div {
+  position: absolute; height: 100%; box-sizing: content-box;
+  padding-inline: 4px; margin-left: -4px; border-radius: 5px;
+  background: linear-gradient(transparent, var(--tone)); box-shadow: 0 2px var(--accent);
+}
+#outingBands .selected { background: var(--tone); outline: 1px solid var(--accent); }
+#outingBands .preview:not(.selected) { outline: 2px dashed var(--accent); outline-offset: 1px; }
+#outing { margin: 9px 12px 4px; padding-top: 10px; border-top: 1px solid var(--line); }
+.outing-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.outing-head label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.outing-head span, #outingRule, #outingNote { font-size: 12px; color: var(--subtle); }
+#outingLimit {
+  flex: none; font: inherit; font-size: 16px; font-weight: 600; color: var(--accent);
+  min-height: 44px; padding: 4px 8px; background: var(--paper); border: 1px solid var(--accent); border-radius: 12px;
+}
+#outingList { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+#outingList:not(:empty), #outingRule { margin-top: 8px; }
+#outingList button {
+  padding: 7px 2px; background: var(--bg); color: var(--ink); font-size: 15px;
+  border: 1px solid var(--line); border-radius: 12px;
+}
+#outingList button:only-child { grid-column: 1 / -1; }
+#outingList span { font-size: 12px; font-weight: 400; display: block; color: var(--subtle); }
+#outingList button[aria-pressed="true"] { background: var(--accent); color: var(--paper); border-color: var(--accent); }
+#outingList button[aria-pressed="true"] span { color: inherit; }
+#outingList button[aria-pressed="false"]:is(:hover, :focus-visible) { border-color: var(--accent); }
+#outingNote:not(:empty) { margin-top: 5px; color: var(--ink); }
+@container (max-width: 300px) {
+  #outing { margin-inline: 9px; }
+  #outingList button { font-size: 14px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #outingBands div { transition: background-color .18s ease-out; }
+}

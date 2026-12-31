@@ -134,3 +134,13 @@ tests/startup.spec.js 通过真实 UI 验证两地同名、精确坐标、重载
 - 按 README 启动测试环境。运行 `npm test` 与 `npm run test:browser -- tests/compare.spec.js tests/compare-offset.spec.js`。在合成时钟下测试 1440 键盘、390 触屏、320 宽度、减少动效、axe、慢请求、取消、429、超时、过期、跨标签移除和缓存。纽约 2026-11-01 两个 01:00 分别显示 GMT-4 与 GMT-5，测试气温 22° 与 19°，降水概率 11% 与 72%。对上述半小时时区反例，单城均可查，对比隐藏且温差清空。
 - 另在 390×844 Chromium 触屏模拟中，从搜索入口收藏纽约并设为默认，回到北京再拖动至纽约 6 月 18 日 21:00。北京显示 6 月 19 日 09:00，两列区间分别为 08:00–09:00 和 20:00–21:00。两次天气请求均来自此前的单城查询。对比未改动收藏和默认标记。[手机](screens/cities-390.png)和[桌面](screens/cities-1440.png)截图展示同一天的另一组时刻。以上天气全部来自合成响应。
 - 未拦截的北京地名、预报请求在当前环境仍为 CONNECT 403。没有收到服务端 JSON，真实数据、部署环境和线上配额未验证。
+
+## #21 在逐日预报中找连续时段
+
+原来的六小时摘要定位概率峰值，逐日图可查一个小时。即使全天最大小时概率很高，其他连续时段也可能较低。以 13:30 的合成样本为例，明日最大小时概率为 72%。按 30% 筛选后可选 09:00–16:00 与 19:00–22:00，逐小时最高分别为 28% 和 22%。点第二段定位 20:00，图中突出显示这三个小时的结束点。原有首页预览保持不变。
+
+采用 [Open-Meteo 字段定义 5aae98b](https://github.com/open-meteo/open-meteo-website/blob/5aae98bc558c7a56a2aca1026ab33c9973a9277c/src/routes/en/docs/%2Bpage.svelte#L1944-L1951)。precipitation_probability 是前一小时降水量超过 0.1 mm 的概率。每个完整区间从结束时刻减去 3600 秒。起点不得早于当前时间和模型时间。逐点检查当地日期与钟点，跳过跨日、跳时或回拨导致的非连续墙钟区间。仅合并时间端点相接、数值已知且都符合条件的区间，保留长度至少两小时的完整段。30% 是产品的默认筛选值，用户还可选 10% 和 50%。不推算联合概率。该筛选只使用已有小时数据，不改变 #14 的请求范围与计量，不持久化筛选偏好。
+
+- 参考 [xclim 9f7735c，Apache-2.0](https://github.com/Ouranosinc/xclim/blob/9f7735c60201fd222fc8bb491ec349e51ff3a0bd/LICENSE) 的[连续事件定义](https://github.com/Ouranosinc/xclim/blob/9f7735c60201fd222fc8bb491ec349e51ff3a0bd/src/xclim/compute/run_length.py#L1868-L1925)与[长短事件测试](https://github.com/Ouranosinc/xclim/blob/9f7735c60201fd222fc8bb491ec349e51ff3a0bd/tests/test_run_length.py#L769-L794)，按连续性分段后再检查最短持续时间。另核对 [Luxon f427515，MIT](https://github.com/moment/luxon/blob/f427515a38f6a671f8de663e6bcc040ed81f114e/LICENSE.md) 的[相邻区间合并](https://github.com/moment/luxon/blob/f427515a38f6a671f8de663e6bcc040ed81f114e/src/interval.js#L495-L520)和[边界测试](https://github.com/moment/luxon/blob/f427515a38f6a671f8de663e6bcc040ed81f114e/test/interval/many.test.js#L91-L111)。独立实现，未引入依赖或复制代码。
+- 运行 `node --test tests/outing.test.js` 与 `npm run test:browser -- tests/outing.spec.js`。通过本地真实页面入口测试，天气和时钟使用合成数据。包含 1440 键盘搜索与切换、390/320 触屏、末日、深色模式、axe 和减动效。检查零值、缺失时间戳、未知概率、三档上限及无合适时段。打开页面跨整点或重回前台时重算，过期后隐藏，原来的气温预览和焦点保持可用。
+- [390 截图](screens/outing-390.png)与[1440 截图](screens/outing-1440.png)展示同一组明晚时段。重现方式见 README 的 screenshots.mjs。没有进行线上天气或安全风险评估。

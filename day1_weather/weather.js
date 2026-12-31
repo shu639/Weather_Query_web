@@ -78,7 +78,7 @@ const forecastHours = 7 * 24 + 2;
 
 // Open-Meteo uses the request's fixed UTC offset for daily aggregations, even
 // across DST. Convert individual instants with the place's actual IANA rules.
-function localClock(timeZone) {
+export function localClock(timeZone) {
   if (!timeZone || typeof timeZone !== 'string') throw new Error('缺少地点时区。');
   let formatter;
   try {

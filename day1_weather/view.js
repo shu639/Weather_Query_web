@@ -285,7 +285,7 @@ function renderDays(report, ui, temp) {
       if (!history) {
         const hours = report.byDate.get(day.date);
         if (hours?.length) {
-          info.append(dayPlanner({hours, day, ui, row, temp, hourLabel, timezone: report.timezone}));
+          info.append(dayPlanner({hours, day, ui, row, temp, hourLabel, timezone: report.timezone, validAt: report.validAt}));
         } else {
           detail.append(element('span', '该日暂无后续分时预报', 'plan-empty'));
         }
@@ -316,7 +316,11 @@ function renderDays(report, ui, temp) {
     list.append(li);
   });
   container.replaceChildren(list);
-  if (control) byId(control)?.focus({preventScroll: true});
+  if (control) {
+    const field = byId(control);
+    const fallback = control.startsWith('outing') ? byId('planRange') : null;
+    (field?.closest('[hidden]') ? fallback : field ?? fallback)?.focus({preventScroll: true});
+  }
   if (focused) list.querySelector('[aria-controls="day-' + focused + '"]')?.focus({preventScroll: true});
   byId('dailyNote').textContent = history
     ? '过去 7 天 · 模型历史均温、最低与最高温'

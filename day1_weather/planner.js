@@ -1,6 +1,7 @@
 import { condition, rainIntervals } from './weather.js';
 import { paintScene } from './scene.js';
 import { adjacent, position, temperatureLine, temperatureScale } from './hour-chart.js';
+import { outingFilter } from './outing-view.js';
 
 const hour = 3600000;
 
@@ -28,7 +29,7 @@ function drawPlot(plot, ticks, samples, labels) {
   return height;
 }
 
-export function dayPlanner({ hours, day, ui, row, temp, hourLabel, timezone }) {
+export function dayPlanner({ hours, day, ui, row, temp, hourLabel, timezone, validAt }) {
   const part = document.getElementById('planTemplate').content.cloneNode(true);
   const el = Object.fromEntries([...part.querySelectorAll('[id]')].map(node => [node.id, node]));
   const { planRange: slider, planPrev: prev, planNext: next } = el;
@@ -47,6 +48,7 @@ export function dayPlanner({ hours, day, ui, row, temp, hourLabel, timezone }) {
   slider.disabled = !last;
   let previousSky;
   const reading = (n, suffix) => n == null ? '—' : Math.round(n) + suffix;
+  const markOuting = outingFilter(el, hours, day.date, timezone, validAt, ui, choose);
 
   function choose(i) {
     if (i < 0 || i > last) return;
@@ -77,6 +79,7 @@ export function dayPlanner({ hours, day, ui, row, temp, hourLabel, timezone }) {
     next.disabled = i === last;
     if (reachedEdge) slider.focus({preventScroll: true});
     slider.value = i;
+    markOuting(i);
     const description = [
       day.date, labels[i], label, '气温 ' + el.planTemp.textContent + (sample.temp == null ? '' : ui.unit),
       '体感 ' + el.planFeels.textContent, '风速 ' + el.planWind.textContent, '湿度 ' + el.planHumidity.textContent,
