@@ -5,7 +5,7 @@ export function outingFilter(el, hours, date, timezone, validAt, ui, choose) {
   const { outing, outingBands, outingList, outingLimit, outingNote } = el;
   outing.hidden = ui.stale;
   if (ui.stale) return () => {};
-  outingLimit.value = ui.limit ?? '30';
+  outingLimit.value = ui.outingLimit ?? '30';
   let items = [];
   let signature;
 
@@ -33,6 +33,12 @@ export function outingFilter(el, hours, date, timezone, validAt, ui, choose) {
       if (!windows.length) notes.push('已知时段中没有符合条件的连续 2 小时。');
     }
     outingNote.textContent = notes.join('');
+    if (windows.length) {
+      const count = document.createElement('span');
+      count.className = 'sr';
+      count.textContent = '符合条件的时段共 ' + windows.length + ' 段。';
+      outingNote.append(count);
+    }
     items = windows.map(window => {
       const {first, last, from, until, peak} = window;
       const band = document.createElement('div');
@@ -46,6 +52,8 @@ export function outingFilter(el, hours, date, timezone, validAt, ui, choose) {
       const value = document.createElement('span');
       value.textContent = '逐小时最高 ' + peak + '%';
       button.append(value);
+      const preview = () => band.classList.toggle('preview', button.matches(':focus-visible, :hover'));
+      button.onfocus = button.onblur = button.onmouseenter = button.onmouseleave = preview;
       button.onclick = () => {
         if (window.start < Date.now()) return refresh();
         choose(first);
@@ -58,7 +66,7 @@ export function outingFilter(el, hours, date, timezone, validAt, ui, choose) {
   }
 
   outingLimit.onchange = () => {
-    ui.limit = outingLimit.value;
+    ui.outingLimit = outingLimit.value;
     refresh();
   };
   el.planner.addEventListener('clockchange', refresh);

@@ -53,6 +53,16 @@ try {
     await range.press('ArrowLeft');
     await page.locator('#planTime').filter({hasText: '21:00'}).waitFor();
     await capture('planner');
+    const evening = page.locator('#outingList button').filter({hasText: '19:00–22:00'});
+    if (phone) await evening.tap();
+    else await evening.press('Enter');
+    await page.locator('#planTime').filter({hasText: '20:00'}).waitFor();
+    await page.mouse.move(0, 0);
+    const badge = page.getByText('测试数据 · 非实时');
+    await badge.evaluate(el => Object.assign(el.style, {position:'sticky', top:'0px', zIndex:10}));
+    await tomorrow.evaluate((el, top) => window.scrollBy(0, el.getBoundingClientRect().top - top), phone ? 83 : 178);
+    await page.screenshot({path: new URL('outing-' + width + '.png', folder).pathname});
+    await badge.evaluate(el => el.style.position = 'static');
     await tomorrow.click();
     const hours = page.locator('#hourly button');
     await page.locator('#rainChart').click();

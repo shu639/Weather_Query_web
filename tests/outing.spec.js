@@ -6,9 +6,9 @@ const day = (page, index) => page.locator('#daily > ol > li > button').nth(index
 const windows = page => page.locator('#outingList button');
 
 // Start at the public entry with the browser and the forecast in different time zones.
-async function visit(page, data = forecast()) {
+async function visit(page, data = forecast(), hour = 13) {
   const requests = [];
-  await page.clock.install({ time: clockAt() });
+  await page.clock.install({ time: clockAt(hour) });
   await page.route(/^https:/, route => {
     const url = new URL(route.request().url());
     requests.push(url.pathname);
@@ -53,6 +53,10 @@ test('keyboard filtering and choosing tomorrow evening keep the home hour and ci
   await expect(page.locator('#planTime')).toHaveText('20:00');
   await expect(page.locator('#planInterval')).toHaveText('19:00–20:00');
   await expect(page.locator('#planRain')).toHaveText('22%');
+  await expect(page.locator('#outingBands > .selected')).toHaveCount(1);
+  await page.locator('#planRange').press('End');
+  await expect(evening).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#outingBands > .selected')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(day(page, 1)).toBeFocused();
   await expect(preview).toHaveAttribute('aria-pressed', 'true');
@@ -66,11 +70,14 @@ test('only complete future hours remain as time passes and stale reports lose th
   // At 13:30, the probability ending at 14:00 covers an hour already in progress.
   await expect(windows(page)).toHaveText([/14:00–17:00/, /19:00–22:00/]);
   await expect(windows(page).first()).toHaveAccessibleName(/30%/);
+  await windows(page).first().press('Enter');
   await page.clock.fastForward(31 * 60000);
   await expect(windows(page)).toHaveText([/15:00–17:00/, /19:00–22:00/]);
+  await expect(page.locator('#outingLimit')).toBeFocused();
   await page.clock.fastForward(30 * 60000);
   await expect(page.locator('#planStale')).toContainText('过期');
   await expect(page.locator('#outing')).toBeHidden();
+  await expect(page.locator('#planRange')).toBeFocused();
   expect(requests).toEqual(['/v1/forecast']);
 });
 
@@ -91,6 +98,23 @@ test('zero is valid, missing probabilities and missing timestamps both split run
   await day(page, 2).click();
   await expect(windows(page)).toHaveCount(0);
   await expect(page.locator('#outingNote')).toContainText('没有');
+  expect(requests).toEqual(['/v1/forecast']);
+});
+
+test('night, no future pair today and a changed limit on a new date keep useful feedback', async ({page}) => {
+  const data = forecast({hour:21});
+  const requests = await visit(page, data, 21);
+  await expect(page.locator('#stale')).toBeEmpty();
+  await day(page, 0).click();
+  await expect(page.locator('#outingNote')).toContainText('不足');
+  await expect(windows(page)).toHaveCount(0);
+  await page.locator('#outingLimit').selectOption('10');
+  await day(page, 1).click();
+  await expect(page.locator('#outingLimit')).toHaveValue('10');
+  await expect(windows(page).last()).toContainText('20:00–22:00');
+  await expect(page.locator('html')).toHaveAttribute('data-night', 'true');
+  const audit = await new AxeBuilder({page}).include('#planner').withTags(['wcag2a', 'wcag2aa']).analyze();
+  expect(audit.violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([]);
   expect(requests).toEqual(['/v1/forecast']);
 });
 
